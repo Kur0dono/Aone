@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.aone.aone"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler needs 37+; this only sets which APIs we compile against, not which phones can install the app
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
