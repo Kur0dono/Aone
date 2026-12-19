@@ -45,7 +45,6 @@ dependencies:
   on_audio_query_pluse: ^3.0.7
   path_provider: ^2.1.7
   cached_network_image: ^4.1.2
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -73,6 +72,15 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/
+
+  # Variable fonts (same files as the Kotlin app); pick the weight with fontVariations
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
