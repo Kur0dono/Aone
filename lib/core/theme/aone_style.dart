@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Colors and text styles from the Kotlin Aone app (ui/theme/Theme.kt), used by Search and the shared song row.
+/// Colors and text styles (ui/theme/Theme.kt), used by Search and the shared song row.
 // shortcut: stand-in until the theme (#5, Soleyana) has these in app_theme.dart; then use that and delete this file
 abstract final class AoneStyle {
   static const text = Color(0xFFE2E2E2);
