@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/aone_style.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/models/yt_track.dart';
 
@@ -18,6 +18,8 @@ class LinkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quality = qualityLabel(stream.codec, stream.bitrateKbps);
+    final text = Theme.of(context).textTheme;
+    final label = text.labelSmall!.copyWith(color: AoneColors.dim);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
@@ -34,20 +36,20 @@ class LinkCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // shortcut: own copy of the song row's art and quality chip, so song_row.dart stays untouched
-              // until the theme (#5) is merged; then share them from lib/core/widgets/
+              // shortcut: own copy of the song row's 48 px art and quality chip at 64 px; share them from
+              // lib/core/widgets/ if a third screen needs them
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
                   width: 64,
                   height: 64,
-                  color: AoneStyle.raised,
+                  color: AoneColors.raised,
                   child: CachedNetworkImage(
                     imageUrl: stream.track.thumbnail,
                     fit: BoxFit.cover,
                     fadeInDuration: Duration.zero,
                     errorWidget: (context, url, error) =>
-                        const Icon(Icons.music_note_rounded, size: 64 / 2.5, color: AoneStyle.faint),
+                        const Icon(Icons.music_note_rounded, size: 64 / 2.5, color: AoneColors.faint),
                   ),
                 ),
               ),
@@ -58,28 +60,23 @@ class LinkCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Text('DIRECT STREAM', style: AoneStyle.labelSmall),
+                        Text('DIRECT STREAM', style: label),
                         if (quality != null) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(color: AoneStyle.raised, borderRadius: BorderRadius.circular(4)),
-                            child: Text(quality, style: AoneStyle.labelSmall),
+                            decoration: BoxDecoration(color: AoneColors.raised, borderRadius: BorderRadius.circular(4)),
+                            child: Text(quality, style: label),
                           ),
                         ],
                       ],
                     ),
-                    Text(
-                      stream.track.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AoneStyle.titleMedium,
-                    ),
+                    Text(stream.track.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleMedium),
                     Text(
                       stream.track.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AoneStyle.bodyMedium,
+                      style: text.bodyMedium!.copyWith(color: AoneColors.dim),
                     ),
                   ],
                 ),
@@ -89,14 +86,9 @@ class LinkCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              // icon right against the label, as in the Kotlin app (FilledButton.icon would add a gap)
+              // white with black text from the theme; icon right against the label, as in the Kotlin app
               FilledButton(
                 onPressed: onPlay,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black,
-                  textStyle: AoneStyle.labelLarge,
-                ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [Icon(Icons.play_arrow_rounded, size: 24), Text('Play')],
@@ -105,11 +97,7 @@ class LinkCard extends StatelessWidget {
               const SizedBox(width: 10),
               FilledButton(
                 onPressed: onDownload,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AoneStyle.raised,
-                  foregroundColor: AoneStyle.text,
-                  textStyle: AoneStyle.labelLarge,
-                ),
+                style: FilledButton.styleFrom(backgroundColor: AoneColors.raised, foregroundColor: AoneColors.text),
                 child: const Text('Download'),
               ),
             ],
