@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/aone_style.dart';
+import '../../../core/widgets/song_row.dart';
 import '../../../data/models/yt_track.dart';
 import '../providers/search_provider.dart';
 import '../widgets/page_glow.dart';
-import '../widgets/result_tile.dart';
 import '../widgets/search_field.dart';
-import '../widgets/search_style.dart';
 
 /// Search tab: search YouTube by song name. Looks like the Kotlin app's Search screen.
 /// Only the page itself: the tab bar and mini player come from the app shell (#6).
@@ -49,7 +49,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               children: [
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  child: Text('Search', style: SearchStyle.titleLarge),
+                  child: Text('Search', style: AoneStyle.titleLarge),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -91,13 +91,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   children: [
                     Icon(Icons.stars_rounded, size: 18, color: Colors.white),
                     SizedBox(width: 8),
-                    Text('Top Results', style: SearchStyle.titleMedium),
+                    Text('Top Results', style: AoneStyle.titleMedium),
                   ],
                 ),
               ),
               for (final t in tracks)
                 // shortcut: tapping plays nothing until the player service (#10) exists; call it here then
-                ResultTile(track: t, onTap: () {}),
+                SongRow(title: t.title, artist: t.artist, artUrl: t.thumbnail, duration: t.duration, onTap: () {}),
             ],
           ),
       };
@@ -110,7 +110,7 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Text(text, style: SearchStyle.bodyMedium),
+        child: Text(text, style: AoneStyle.bodyMedium),
       );
 }
 
@@ -125,14 +125,14 @@ class _Problem extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(message, style: SearchStyle.bodyLarge),
+            Text(message, style: AoneStyle.bodyLarge),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: onRetry,
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: Colors.black,
-                textStyle: SearchStyle.labelLarge,
+                textStyle: AoneStyle.labelLarge,
               ),
               child: const Text('Retry'),
             ),

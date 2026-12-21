@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'search_style.dart';
+import '../../../core/theme/aone_style.dart';
 
 /// The rounded search box, as in the Kotlin app.
 class SearchField extends StatelessWidget {
@@ -37,19 +37,19 @@ class SearchField extends StatelessWidget {
           textInputAction: TextInputAction.search,
           onSubmitted: onSubmitted,
           cursorColor: Colors.white,
-          style: SearchStyle.bodyLarge,
+          style: AoneStyle.bodyLarge,
           decoration: InputDecoration(
             filled: true,
-            fillColor: SearchStyle.raised,
+            fillColor: AoneStyle.raised,
             hintText: 'Song name or YouTube link',
-            hintStyle: SearchStyle.bodyLarge.copyWith(color: SearchStyle.faint),
-            prefixIcon: const Icon(Icons.search_rounded, color: SearchStyle.dim),
+            hintStyle: AoneStyle.bodyLarge.copyWith(color: AoneStyle.faint),
+            prefixIcon: const Icon(Icons.search_rounded, color: AoneStyle.dim),
             suffixIcon: controller.text.isEmpty
                 ? null
                 : IconButton(
                     onPressed: onClear,
                     tooltip: 'Clear',
-                    icon: const Icon(Icons.close_rounded, color: SearchStyle.dim),
+                    icon: const Icon(Icons.close_rounded, color: AoneStyle.dim),
                   ),
             border: const OutlineInputBorder(borderRadius: _radius, borderSide: BorderSide.none),
             contentPadding: const EdgeInsets.symmetric(vertical: 18),
