@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
-import '../features/home/screens/home_screen.dart';
+import 'app_shell.dart';
 
 class AoneApp extends StatelessWidget {
   const AoneApp({super.key});
@@ -12,7 +12,7 @@ class AoneApp extends StatelessWidget {
       title: 'Aone',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const HomeScreen(),
+      home: const AppShell(),
     );
   }
 }
