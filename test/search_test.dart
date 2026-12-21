@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:aone/core/utils/format_duration.dart';
+import 'package:aone/core/utils/format.dart';
 import 'package:aone/data/models/yt_track.dart';
 import 'package:aone/data/services/yt_dlp_service.dart';
 import 'package:aone/features/search/providers/search_provider.dart';

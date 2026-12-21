@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Colors and text styles from the Kotlin Aone app (ui/theme/Theme.kt), so Search looks the same.
-// shortcut: Search-only copies until the theme (#5) provides app-wide styles; then switch to those
-abstract final class SearchStyle {
+/// Colors and text styles from the Kotlin Aone app (ui/theme/Theme.kt), used by Search and the shared song row.
+// shortcut: stand-in until the theme (#5, Soleyana) has these in app_theme.dart; then use that and delete this file
+abstract final class AoneStyle {
   static const text = Color(0xFFE2E2E2);
   static const dim = Color(0xFFC4C7C8);
   static const faint = Color(0xFF8A8D8E);
@@ -48,4 +48,12 @@ abstract final class SearchStyle {
       height: 18 / 14,
       fontWeight: FontWeight.w600,
       fontVariations: [FontVariation('wght', 600)]);
+  static const labelSmall = TextStyle(
+      letterSpacing: 0.4,
+      fontFamily: 'Inter',
+      fontSize: 10,
+      height: 12 / 10,
+      fontWeight: FontWeight.w500,
+      fontVariations: [FontVariation('wght', 500)],
+      color: dim);
 }
