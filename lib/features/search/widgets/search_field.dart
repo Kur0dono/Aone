@@ -9,11 +9,13 @@ class SearchField extends StatelessWidget {
     required this.controller,
     required this.onSubmitted,
     required this.onClear,
+    this.onChanged,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
+  final ValueChanged<String>? onChanged;
 
   static const _radius = BorderRadius.all(Radius.circular(28));
 
@@ -36,6 +38,7 @@ class SearchField extends StatelessWidget {
           controller: controller,
           textInputAction: TextInputAction.search,
           onSubmitted: onSubmitted,
+          onChanged: onChanged,
           cursorColor: Colors.white,
           style: AoneStyle.bodyLarge,
           decoration: InputDecoration(
