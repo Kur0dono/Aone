@@ -11,12 +11,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Answers searches with whatever [answer] returns, instead of running yt-dlp.
+/// Link lookups return [stream] for the id and are recorded in [resolved].
 class FakeYt extends YtDlpService {
   FakeYt(this.answer);
   Future<List<YtTrack>> Function(String query) answer;
+  final resolved = <String>[];
 
   @override
   Future<List<YtTrack>> search(String query, {int limit = 10}) => answer(query);
+
+  @override
+  Future<YtStream> resolve(String videoId, {String? format}) async {
+    resolved.add(videoId);
+    return YtStream(
+      track: YtTrack(
+          id: videoId, title: 'Bohemian Rhapsody', artist: 'Queen', duration: const Duration(seconds: 355), thumbnail: ''),
+      url: 'https://rr1.googlevideo.com/x',
+      ext: 'm4a',
+      codec: 'AAC',
+      bitrateKbps: 129,
+      sizeBytes: null,
+      headers: const {},
+    );
+  }
 }
 
 YtTrack track(String title) => YtTrack(
@@ -47,19 +64,19 @@ void main() {
     await notifier.search('new');
     slow.complete([track('old')]);
     await old;
-    expect(c.read(searchProvider).value!.single.title, 'new');
+    expect((c.read(searchProvider).value! as TrackResults).tracks.single.title, 'new');
 
     await notifier.search('   ');
     expect(c.read(searchProvider).value, isNull);
   });
 
-  Future<void> pumpSearch(WidgetTester tester, FakeYt yt) async {
+  Future<void> pumpSearch(WidgetTester tester, FakeYt yt, {String query = 'blinding lights'}) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [ytDlpServiceProvider.overrideWithValue(yt)],
       child: const MaterialApp(home: SearchScreen()),
     ));
     expect(find.text('Type a song name, or paste a YouTube link.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'blinding lights');
+    await tester.enterText(find.byType(TextField), query);
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
   }
@@ -93,4 +110,34 @@ void main() {
     await tester.pump();
     expect(calls, 2);
   });
+
+  testWidgets('pasting a YouTube link looks it up at once and shows the link card', (tester) async {
+    final yt = FakeYt((q) async => fail('a link must not be searched by name'));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [ytDlpServiceProvider.overrideWithValue(yt)],
+      child: const MaterialApp(home: SearchScreen()),
+    ));
+
+    await tester.enterText(find.byType(TextField), 'https://youtu.be/fJ9rUzIMcZQ'); // no search key pressed
+    await tester.pump();
+
+    expect(yt.resolved, ['fJ9rUzIMcZQ']);
+    for (final text in ['DIRECT STREAM', 'AAC 129K', 'Bohemian Rhapsody', 'Queen', 'Play', 'Download']) {
+      expect(find.text(text), findsOneWidget);
+    }
+  });
+
+  for (final (link, message) in [
+    ('https://soundcloud.com/artist/song', "Can't read this link, search by name instead"),
+    ('https://www.youtube.com/playlist?list=PL123', "Playlist links aren't supported yet, paste a link to one song"),
+  ]) {
+    testWidgets('a link we cannot play shows a message without Retry: $link', (tester) async {
+      final yt = FakeYt((q) async => fail('a link must not be searched by name'));
+      await pumpSearch(tester, yt, query: link);
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+      expect(yt.resolved, isEmpty);
+    });
+  }
 }
