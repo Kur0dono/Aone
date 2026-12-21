@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The page background of the Kotlin app (theme/Atmosphere.kt screenGlow): near-black with a soft,
-/// tall glow from the top centre. Radial gradient radii 275.77 × 1641.9 on a 390-wide screen.
-// shortcut: lives in Search until the theme (#5) has a shared page background; then use that instead
+import '../theme/app_theme.dart';
+
+/// The page background of every main screen (Kotlin app: Atmosphere.kt screenGlow): near-black with a
+/// soft, tall glow from the top centre. Radial gradient radii 275.77 × 1641.9 on a 390-wide screen.
+/// Put it first in a Stack, behind the screen's content.
 class PageGlow extends StatelessWidget {
   const PageGlow({super.key});
 
@@ -14,7 +16,7 @@ class PageGlow extends StatelessWidget {
           center: Alignment.topCenter,
           radius: 275.77 / 390, // fraction of the screen width (the shorter side)
           transform: _StretchDown(1641.9 / 275.77),
-          colors: [Color(0x33353535), Color(0x99222222), Color(0xFF0E0E0E), Color(0xFF0E0E0E)],
+          colors: [Color(0x33353535), Color(0x99222222), AoneColors.deep, AoneColors.deep],
           stops: [0, 0.25, 0.5, 1],
         ),
       ),

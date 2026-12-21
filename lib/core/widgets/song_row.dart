@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/aone_style.dart';
+import '../theme/app_theme.dart';
 import '../utils/format.dart';
 
 /// One song line, used by every list (Search, Home, Library, playlists, queue…).
@@ -51,6 +51,8 @@ class SongRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quality = qualityLabel(codec, bitrateKbps);
+    final text = Theme.of(context).textTheme;
+    final dimText = text.bodyMedium!.copyWith(color: AoneColors.dim);
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -65,17 +67,17 @@ class SongRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AoneStyle.bodyLarge),
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyLarge),
                     Row(
                       children: [
                         Flexible(
                           child: Text(artist,
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: AoneStyle.bodyMedium),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: dimText),
                         ),
                         if (quality != null) ...[const SizedBox(width: 6), _QualityChip(quality)],
                         if (sizeBytes != null) ...[
                           const SizedBox(width: 6),
-                          Text(formatSize(sizeBytes!), maxLines: 1, style: AoneStyle.bodyMedium),
+                          Text(formatSize(sizeBytes!), maxLines: 1, style: dimText),
                         ],
                       ],
                     ),
@@ -84,7 +86,7 @@ class SongRow extends StatelessWidget {
               ),
             ),
             if (duration != null && duration! > Duration.zero) ...[
-              Text(formatDuration(duration!), style: AoneStyle.bodyMedium),
+              Text(formatDuration(duration!), style: dimText),
               const SizedBox(width: 4),
             ],
             ?trailing,
@@ -92,7 +94,7 @@ class SongRow extends StatelessWidget {
               IconButton(
                 onPressed: onMore,
                 tooltip: 'More options',
-                icon: const Icon(Icons.more_vert_rounded, color: AoneStyle.dim),
+                icon: const Icon(Icons.more_vert_rounded, color: AoneColors.dim),
               )
             else
               const SizedBox(width: 8),
@@ -116,11 +118,11 @@ class _Art extends StatelessWidget {
       child: Container(
         width: 48,
         height: 48,
-        color: AoneStyle.raised,
+        color: AoneColors.raised,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const Icon(Icons.music_note_rounded, size: 48 / 2.5, color: AoneStyle.faint),
+            const Icon(Icons.music_note_rounded, size: 48 / 2.5, color: AoneColors.faint),
             if (child != null)
               child!
             else if (url != null)
@@ -145,8 +147,8 @@ class _QualityChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(color: AoneStyle.raised, borderRadius: BorderRadius.circular(4)),
-      child: Text(label, style: AoneStyle.labelSmall),
+      decoration: BoxDecoration(color: AoneColors.raised, borderRadius: BorderRadius.circular(4)),
+      child: Text(label, style: Theme.of(context).textTheme.labelSmall!.copyWith(color: AoneColors.dim)),
     );
   }
 }

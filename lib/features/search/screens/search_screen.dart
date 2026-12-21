@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/aone_style.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/page_glow.dart';
 import '../../../core/widgets/song_row.dart';
 import '../../../data/models/yt_track.dart';
 import '../providers/search_provider.dart';
-import '../widgets/page_glow.dart';
 import '../widgets/search_field.dart';
 
 /// Search tab: search YouTube by song name. Looks like the Kotlin app's Search screen.
@@ -36,9 +36,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final results = ref.watch(searchProvider);
+    final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF131313),
       body: Stack(
         children: [
           const PageGlow(),
@@ -47,16 +47,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  child: Text('Search', style: AoneStyle.titleLarge),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Text('Search', style: text.titleLarge),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: SearchField(controller: _text, onSubmitted: _search, onClear: _clear),
                 ),
                 const SizedBox(height: 16),
-                Expanded(child: _body(results)),
+                Expanded(child: _body(results, text)),
               ],
             ),
           ),
@@ -65,7 +65,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _body(AsyncValue<List<YtTrack>?> results) => switch (results) {
+  Widget _body(AsyncValue<List<YtTrack>?> results, TextTheme text) => switch (results) {
         AsyncLoading() => const Padding(
             padding: EdgeInsets.all(32),
             child: Align(
@@ -85,13 +85,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             padding: EdgeInsets.zero,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: Row(
                   children: [
-                    Icon(Icons.stars_rounded, size: 18, color: Colors.white),
-                    SizedBox(width: 8),
-                    Text('Top Results', style: AoneStyle.titleMedium),
+                    const Icon(Icons.stars_rounded, size: 18, color: Colors.white),
+                    const SizedBox(width: 8),
+                    Text('Top Results', style: text.titleMedium),
                   ],
                 ),
               ),
@@ -110,7 +110,7 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Text(text, style: AoneStyle.bodyMedium),
+        child: Text(text, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: AoneColors.dim)),
       );
 }
 
@@ -125,17 +125,10 @@ class _Problem extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(message, style: AoneStyle.bodyLarge),
+            Text(message, style: Theme.of(context).textTheme.bodyLarge),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                textStyle: AoneStyle.labelLarge,
-              ),
-              child: const Text('Retry'),
-            ),
+            // white with black text comes from the theme
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       );
