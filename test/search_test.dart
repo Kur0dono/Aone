@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:aone/core/utils/format.dart';
+import 'package:aone/data/models/song.dart';
 import 'package:aone/data/models/yt_track.dart';
+import 'package:aone/data/services/player_service.dart';
 import 'package:aone/data/services/yt_dlp_service.dart';
 import 'package:aone/features/search/providers/search_provider.dart';
 import 'package:aone/features/search/screens/search_screen.dart';
@@ -34,6 +36,21 @@ class FakeYt extends YtDlpService {
       headers: const {},
     );
   }
+}
+
+/// Records what was played, and can send a message like the real player does when a song fails.
+class FakePlayer implements PlayerService {
+  final played = <Song>[];
+  final errors = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get errorStream => errors.stream;
+
+  @override
+  Future<void> play(Song song) async => played.add(song);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 YtTrack track(String title) => YtTrack(
@@ -140,4 +157,46 @@ void main() {
       expect(yt.resolved, isEmpty);
     });
   }
+
+  Future<FakePlayer> pumpWithPlayer(WidgetTester tester, FakeYt yt, String typed) async {
+    final player = FakePlayer();
+    addTearDown(player.errors.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [ytDlpServiceProvider.overrideWithValue(yt), playerServiceProvider.overrideWithValue(player)],
+      child: const MaterialApp(home: SearchScreen()),
+    ));
+    await tester.enterText(find.byType(TextField), typed);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    return player;
+  }
+
+  testWidgets('tapping a result plays only that song', (tester) async {
+    final player = await pumpWithPlayer(tester, FakeYt((q) async => [track('One'), track('Two')]), 'numbers');
+
+    await tester.tap(find.text('Two'));
+
+    expect(player.played.single.title, 'Two');
+    expect(player.played.single.youtubeId, 'id_Two');
+  });
+
+  testWidgets('Play on the link card plays the pasted song', (tester) async {
+    final yt = FakeYt((q) async => fail('a link must not be searched by name'));
+    final player = await pumpWithPlayer(tester, yt, 'https://youtu.be/fJ9rUzIMcZQ');
+
+    await tester.tap(find.text('Play'));
+
+    expect(player.played.single.youtubeId, 'fJ9rUzIMcZQ');
+  });
+
+  testWidgets('a song that fails to play shows the player message', (tester) async {
+    final player = await pumpWithPlayer(tester, FakeYt((q) async => [track('One')]), 'numbers');
+    await tester.tap(find.text('One'));
+
+    player.errors.add('Couldn\'t play "One"');
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Couldn\'t play "One"'), findsOneWidget);
+  });
 }

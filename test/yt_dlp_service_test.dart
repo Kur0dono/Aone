@@ -52,6 +52,29 @@ void main() {
     expect(s.headers['User-Agent'], 'Mozilla/5.0');
   });
 
+  test('lookUp keeps its link for one resolve of the same song', () async {
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls++;
+      return jsonEncode({
+        ...track,
+        'id': (call.arguments as Map)['id'],
+        'url': 'https://example.com/$calls',
+        'ext': 'm4a',
+        'acodec': 'AAC',
+        'abr': 130,
+        'filesize': null,
+        'headers': <String, String>{},
+      });
+    });
+    final yt = YtDlpService();
+
+    await yt.lookUp('fJ9rUzIMcZQ');
+    expect((await yt.resolve('4NRXx6U8ABQ')).url, 'https://example.com/2'); // another song: its own link
+    expect((await yt.resolve('fJ9rUzIMcZQ')).url, 'https://example.com/1'); // reused
+    expect((await yt.resolve('fJ9rUzIMcZQ')).url, 'https://example.com/3'); // asked again: a new one
+  });
+
   test('a yt-dlp error reaches the caller', () async {
     messenger.setMockMethodCallHandler(
         channel, (call) async => throw PlatformException(code: 'YTDLP', message: 'Video unavailable'));
