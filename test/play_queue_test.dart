@@ -10,6 +10,8 @@ Song _song(String id) => Song(
   duration: Duration.zero,
 );
 
+List<String> _ids(PlayQueue queue) => [for (final s in queue.upNext) s.id];
+
 void main() {
   final songs = [_song('1'), _song('2'), _song('3')];
 
@@ -35,6 +37,24 @@ void main() {
       ..start(songs, 1)
       ..toggleShuffle();
     expect(queue.current!.id, '2');
-    expect(queue.upNext.map((s) => s.id).toSet(), {'1', '3'});
+    expect(_ids(queue).toSet(), {'1', '3'});
+  });
+
+  test('a removed song stays removed after shuffle', () {
+    final queue = PlayQueue()
+      ..start(songs)
+      ..removeUpNext(0)
+      ..toggleShuffle()
+      ..toggleShuffle();
+    expect(_ids(queue), ['3']);
+  });
+
+  test('songs can be moved and jumped to', () {
+    final queue = PlayQueue()
+      ..start(songs)
+      ..moveUpNext(1, 0);
+    expect(_ids(queue), ['3', '2']);
+    queue.jumpTo(1);
+    expect(queue.current!.id, '2');
   });
 }

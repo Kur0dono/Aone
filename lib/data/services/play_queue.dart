@@ -33,6 +33,30 @@ class PlayQueue {
     _order.add(_songs.length - 1);
   }
 
+  /// Removes the song at [index] of [upNext].
+  void removeUpNext(int index) {
+    final removed = _order.removeAt(_position + 1 + index);
+    _songs.removeAt(removed);
+    // Songs after the removed one have shifted down by one.
+    _order = [for (final i in _order) i > removed ? i - 1 : i];
+  }
+
+  /// Moves a song of [upNext] from [from] to [to].
+  void moveUpNext(int from, int to) {
+    final start = _position + 1;
+    if (shuffle) {
+      _order.insert(start + to, _order.removeAt(start + from));
+    } else {
+      // Without shuffle the play order is the song list, so move the song itself.
+      _songs.insert(start + to, _songs.removeAt(start + from));
+    }
+  }
+
+  /// Makes the song at [index] of [upNext] the current one.
+  void jumpTo(int index) {
+    _position += index + 1;
+  }
+
   void toggleShuffle() {
     final playing = _order.isEmpty ? 0 : _order[_position];
     shuffle = !shuffle;
