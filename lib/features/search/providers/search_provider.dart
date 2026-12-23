@@ -62,7 +62,7 @@ class SearchNotifier extends AsyncNotifier<SearchResult?> {
     state = const AsyncLoading();
     final yt = ref.read(ytDlpServiceProvider);
     final result = await AsyncValue.guard<SearchResult?>(
-      () async => link is VideoLink ? LinkResult(await yt.resolve(link.id)) : TrackResults(await yt.search(_query)),
+      () async => link is VideoLink ? LinkResult(await yt.lookUp(link.id)) : TrackResults(await yt.search(_query)),
     );
     if (run == _run) state = result; // a newer search started meanwhile: its answer wins
   }

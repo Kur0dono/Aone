@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/page_glow.dart';
 import '../../../core/widgets/song_row.dart';
+import '../../../data/models/song.dart';
+import '../../../data/models/yt_track.dart';
+import '../../../data/services/player_service.dart';
 import '../../../data/services/youtube_link.dart';
 import '../providers/search_provider.dart';
 import '../widgets/link_card.dart';
@@ -20,9 +25,11 @@ class SearchScreen extends ConsumerStatefulWidget {
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _text = TextEditingController();
+  StreamSubscription<String>? _playerErrors;
 
   @override
   void dispose() {
+    _playerErrors?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -34,6 +41,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (parseLink(text) is! VideoLink) return;
     FocusScope.of(context).unfocus();
     _search(text);
+  }
+
+  /// Plays just this song, not the whole result list (as in the Kotlin app).
+  void _play(YtTrack track) {
+    final player = ref.read(playerServiceProvider);
+    // shortcut: Search shows the player's messages until the mini player (#12) or app shell does it for every screen
+    _playerErrors ??= player.errorStream.listen((message) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    });
+    player.play(Song.fromYtTrack(track));
   }
 
   void _clear() {
@@ -92,8 +109,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     AsyncData(value: LinkResult(:final stream)) => ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
-        // shortcut: Play waits for the player service (#10), Download for downloads (#4); hook them up here
-        LinkCard(stream: stream, onPlay: () {}, onDownload: () {}),
+        // shortcut: Download does nothing until downloads (#4) exist; hook it up here
+        LinkCard(stream: stream, onPlay: () => _play(stream.track), onDownload: () {}),
       ],
     ),
     AsyncData(value: TrackResults(:final tracks)) when tracks.isEmpty => const _Hint('No results. Try another name.'),
@@ -112,8 +129,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
         ),
         for (final t in tracks)
-          // shortcut: tapping plays nothing until the player service (#10) exists; call it here then
-          SongRow(title: t.title, artist: t.artist, artUrl: t.thumbnail, duration: t.duration, onTap: () {}),
+          SongRow(
+            title: t.title,
+            artist: t.artist,
+            artUrl: t.thumbnail,
+            duration: t.duration,
+            onTap: () => _play(t),
+          ),
       ],
     ),
   };
