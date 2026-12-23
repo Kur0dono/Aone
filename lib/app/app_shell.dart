@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/page_glow.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/library/screens/library_screen.dart';
 import '../features/search/screens/search_screen.dart';
 
 /// The app's frame: the three tabs, the bottom bar and (soon) the mini player.
@@ -29,7 +30,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   final _pages = const [
     HomeScreen(),
     SearchScreen(),
-    _ComingSoon('Library'), // #15 (Nebiyu): replace with LibraryScreen()
+    LibraryScreen(),
   ];
 
   int _tab = 0;
@@ -144,26 +145,6 @@ class _TabBar extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Stand-in for a tab whose screen isn't built yet.
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Text(title, style: text.titleLarge),
         ),
       ),
     );
