@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import '../models/song.dart';
+import 'play_queue.dart';
 import 'yt_dlp_service.dart';
 
 /// Turns a [Song] into something just_audio can play.
@@ -38,7 +41,9 @@ Future<UriAudioSource> audioSourceFor(Song song, YtDlpService yt) async {
   }
 
   final youtubeId = song.youtubeId;
-  if (youtubeId == null) throw StateError('No YouTube id for song ${song.id}');
+  if (youtubeId == null) {
+    throw StateError('No YouTube id for song ${song.id}');
+  }
   final stream = await yt.resolve(youtubeId);
   return AudioSource.uri(
     Uri.parse(stream.url),
@@ -47,31 +52,52 @@ Future<UriAudioSource> audioSourceFor(Song song, YtDlpService yt) async {
   );
 }
 
-/// Plays one song at a time (#10). The queue comes next.
+/// Plays the songs in the queue, one at a time (#10).
 class PlayerService {
-  PlayerService(this._yt);
+  PlayerService(this._yt) {
+    _completed = _player.processingStateStream
+        .where((state) => state == ProcessingState.completed)
+        .listen((_) => _onSongEnd());
+  }
 
   final YtDlpService _yt;
+  final queue = PlayQueue();
 
   // false: Android sends the YouTube headers itself, with no local proxy.
   final _player = AudioPlayer(useProxyForRequestHeaders: false);
+  late final StreamSubscription<ProcessingState> _completed;
   int _request = 0;
 
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
 
-  Future<void> play(Song song) async {
-    final request = ++_request;
-    await _player.pause();
-    final source = await audioSourceFor(song, _yt);
-    if (request != _request) {
-      return; // another song was tapped while this one loaded
+  Future<void> play(Song song) => playQueue([song]);
+
+  Future<void> playQueue(List<Song> songs, [int start = 0]) async {
+    queue.start(songs, start);
+    await _loadCurrent();
+  }
+
+  void addToQueue(Song song) => queue.add(song);
+
+  void toggleShuffle() => queue.toggleShuffle();
+
+  void cycleRepeat() => queue.cycleRepeat();
+
+  Future<void> next() async {
+    if (queue.next()) {
+      await _loadCurrent();
     }
-    await _player.setAudioSource(source);
-    if (request != _request) return;
-    // Not awaited: this future only completes when playback pauses or ends.
-    _player.play();
+  }
+
+  /// Restarts the song if it's past 3 seconds, otherwise goes back one.
+  Future<void> previous() async {
+    if (_player.position > const Duration(seconds: 3) || !queue.previous()) {
+      await _player.seek(Duration.zero);
+    } else {
+      await _loadCurrent();
+    }
   }
 
   Future<void> pause() => _player.pause();
@@ -85,7 +111,39 @@ class PlayerService {
 
   Future<void> seek(Duration position) => _player.seek(position);
 
-  Future<void> dispose() => _player.dispose();
+  Future<void> dispose() async {
+    await _completed.cancel();
+    await _player.dispose();
+  }
+
+  Future<void> _onSongEnd() async {
+    if (queue.repeat == QueueRepeat.one) {
+      await _player.seek(Duration.zero);
+    } else if (queue.next()) {
+      await _loadCurrent();
+    } else {
+      await _player.pause();
+    }
+  }
+
+  Future<void> _loadCurrent() async {
+    final song = queue.current;
+    if (song == null) {
+      return;
+    }
+    final request = ++_request;
+    await _player.pause();
+    final source = await audioSourceFor(song, _yt);
+    if (request != _request) {
+      return; // another song was chosen while this one loaded
+    }
+    await _player.setAudioSource(source);
+    if (request != _request) {
+      return;
+    }
+    // Not awaited: this future only completes when playback pauses or ends.
+    _player.play();
+  }
 }
 
 final playerServiceProvider = Provider((ref) {
