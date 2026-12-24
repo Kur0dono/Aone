@@ -28,15 +28,18 @@ final libraryTabProvider = NotifierProvider<LibraryTabNotifier, LibraryTab>(Libr
 
 /// Playlist cards with song count and first cover image.
 final playlistSummariesProvider = FutureProvider<List<PlaylistSummary>>((ref) {
+  ref.watch(playlistsProvider);
   return ref.watch(playlistRepositoryProvider).getPlaylistSummaries();
 });
 
 /// Songs downloaded for offline playback.
 final downloadedSongsProvider = FutureProvider<List<Song>>((ref) {
+  ref.watch(songsProvider);
   return ref.watch(songRepositoryProvider).getDownloadedSongs();
 });
 
 /// Songs stored locally on the phone.
 final localSongsProvider = FutureProvider<List<Song>>((ref) {
+  ref.watch(songsProvider);
   return ref.watch(songRepositoryProvider).getLocalSongs();
 });
