@@ -19,8 +19,13 @@ class YtDlpService {
   Future<String> version() async => (await _channel.invokeMethod<String>('version'))!;
 
   /// Top YouTube results for [query].
-  Future<List<YtTrack>> search(String query, {int limit = 10}) async {
-    final json = await _channel.invokeMethod<String>('search', {'query': query, 'limit': limit});
+  Future<List<YtTrack>> search(String query, {int limit = 10}) => _tracks('search', {'query': query, 'limit': limit});
+
+  /// Songs like the video [id], from YouTube's Mix, without that video itself. Used by Autoplay.
+  Future<List<YtTrack>> related(String id, {int limit = 15}) => _tracks('related', {'id': id, 'limit': limit});
+
+  Future<List<YtTrack>> _tracks(String method, Map<String, Object?> arguments) async {
+    final json = await _channel.invokeMethod<String>(method, arguments);
     return [
       for (final e in jsonDecode(json!) as List) YtTrack.fromJson(e as Map<String, dynamic>),
     ];
