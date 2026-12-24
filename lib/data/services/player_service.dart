@@ -69,20 +69,33 @@ class PlayerService {
   // false: Android sends the YouTube headers itself, with no local proxy.
   final _player = AudioPlayer(useProxyForRequestHeaders: false);
   final _errors = StreamController<String>.broadcast();
+  final _changes = StreamController<void>.broadcast();
   late final StreamSubscription<ProcessingState> _completed;
   late final StreamSubscription<PlayerException> _playbackErrors;
   int _request = 0;
   bool _loading = false;
+  bool _fetching = false;
 
   /// Songs that failed since one last loaded, so skipping can't loop forever.
   final _failed = <String>{};
 
+  /// Every song put in this queue, so Autoplay doesn't repeat them.
+  final _queued = <String>{};
+
   /// The song that already got its one retry.
   String? _retried;
+
+  bool autoplay = true;
+
+  /// Finds songs like the given one. Autoplay does nothing until this is set.
+  Future<List<Song>> Function(Song song)? similarSongs;
 
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
+
+  /// Fires when the current song or the queue changes. Read [queue] for the new values.
+  Stream<void> get changes => _changes.stream;
 
   /// Messages for the screens to show when a song won't play.
   Stream<String> get errorStream => _errors.stream;
@@ -92,21 +105,48 @@ class PlayerService {
   Future<void> playQueue(List<Song> songs, [int start = 0]) async {
     _failed.clear();
     _retried = null;
+    _queued
+      ..clear()
+      ..addAll(songs.map((song) => song.id));
     queue.start(songs, start);
     await _loadCurrent();
   }
 
-  void addToQueue(Song song) => queue.add(song);
+  void addToQueue(Song song) {
+    _queued.add(song.id);
+    queue.add(song);
+    _changes.add(null);
+  }
 
-  void toggleShuffle() => queue.toggleShuffle();
+  void removeFromQueue(int index) {
+    queue.removeUpNext(index);
+    _changes.add(null);
+  }
 
-  void cycleRepeat() => queue.cycleRepeat();
+  void moveInQueue(int from, int to) {
+    queue.moveUpNext(from, to);
+    _changes.add(null);
+  }
+
+  Future<void> jumpTo(int index) async {
+    _failed.clear();
+    queue.jumpTo(index);
+    await _loadCurrent();
+  }
+
+  void toggleShuffle() {
+    queue.toggleShuffle();
+    _changes.add(null);
+  }
+
+  void cycleRepeat() {
+    queue.cycleRepeat();
+    _changes.add(null);
+  }
 
   Future<void> next() async {
     _failed.clear();
-    if (queue.next()) {
-      await _loadCurrent();
-    }
+    await _advance();
   }
 
   /// Restarts the song if it's past 3 seconds, otherwise goes back one.
@@ -134,15 +174,51 @@ class PlayerService {
     await _completed.cancel();
     await _playbackErrors.cancel();
     await _errors.close();
+    await _changes.close();
     await _player.dispose();
+  }
+
+  /// Plays the next song, asking Autoplay for more at the end. False if there is none.
+  Future<bool> _advance() async {
+    if (queue.next() || (await _addSimilar() && queue.next())) {
+      await _loadCurrent();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> _addSimilar() async {
+    final song = queue.current;
+    final find = similarSongs;
+    if (!autoplay || find == null || song == null || _fetching) {
+      return false;
+    }
+    final request = _request;
+    _fetching = true;
+    try {
+      final found = await find(song);
+      if (request != _request) {
+        return false; // another song was chosen while searching
+      }
+      var added = false;
+      for (final similar in found) {
+        if (_queued.add(similar.id)) {
+          queue.add(similar);
+          added = true;
+        }
+      }
+      return added;
+    } catch (_) {
+      return false;
+    } finally {
+      _fetching = false;
+    }
   }
 
   Future<void> _onSongEnd() async {
     if (queue.repeat == QueueRepeat.one) {
       await _player.seek(Duration.zero);
-    } else if (queue.next()) {
-      await _loadCurrent();
-    } else {
+    } else if (!await _advance()) {
       await _player.pause();
     }
   }
@@ -178,6 +254,7 @@ class PlayerService {
     }
     final request = ++_request;
     _loading = true;
+    _changes.add(null);
     try {
       await _player.pause();
       final source = await audioSourceFor(song, _yt);
