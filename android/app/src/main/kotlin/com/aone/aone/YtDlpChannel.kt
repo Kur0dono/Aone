@@ -28,6 +28,7 @@ object YtDlpChannel {
                 "version" -> emptyArray()
                 "search" -> arrayOf(call.argument<String>("query"), call.argument<Int>("limit") ?: 10)
                 "resolve" -> arrayOf(call.argument<String>("id"), call.argument<String>("format"))
+                "related" -> arrayOf(call.argument<String>("id"), call.argument<Int>("limit") ?: 15)
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             pool.execute {

@@ -9,7 +9,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final yt = YtDlpService();
 
-  testWidgets('yt-dlp searches and resolves on the device', (tester) async {
+  testWidgets('yt-dlp searches, finds related songs and resolves on the device', (tester) async {
     debugPrint('yt-dlp ${await yt.version()}');
 
     final results = await yt.search('daft punk get lucky');
@@ -20,6 +20,10 @@ void main() {
     await yt.search('the weeknd blinding lights');
     debugPrint('warm search: ${warm.elapsedMilliseconds} ms');
     expect(warm.elapsed, lessThan(const Duration(seconds: 5)));
+
+    final similar = await yt.related(results.first.id);
+    expect(similar, isNotEmpty);
+    expect(similar.map((t) => t.id), isNot(contains(results.first.id)));
 
     final lookup = Stopwatch()..start();
     final stream = await yt.resolve(results.first.id);

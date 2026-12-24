@@ -33,6 +33,16 @@ void main() {
     expect(results.single.duration, const Duration(seconds: 355));
   });
 
+  test('related asks for the video and reads the songs', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'related');
+      expect(call.arguments, {'id': '4NRXx6U8ABQ', 'limit': 15});
+      return jsonEncode([track]);
+    });
+
+    expect((await YtDlpService().related('4NRXx6U8ABQ')).single.title, 'Bohemian Rhapsody');
+  });
+
   test('resolve reads the stream, with a missing file size', () async {
     messenger.setMockMethodCallHandler(channel, (call) async => jsonEncode({
           ...track,
