@@ -31,29 +31,45 @@ class SqfliteSongRepository implements SongRepository {
 
   Future<Database> get _db => _aoneDatabase.database;
 
+  Future<void> _upsertInTxn(Transaction txn, Song song) async {
+    final updateFields = song.toMap()
+      ..remove('id')
+      ..remove('liked')
+      ..remove('play_count')
+      ..remove('last_played_at')
+      ..remove('added_at')
+      ..remove('downloaded_path');
+
+    final updated = await txn.update(
+      AoneDbSchema.songsTable,
+      updateFields,
+      where: 'id = ?',
+      whereArgs: [song.id],
+    );
+    if (updated == 0) {
+      await txn.insert(
+        AoneDbSchema.songsTable,
+        song.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+  }
+
   @override
   Future<void> upsertSong(Song song) async {
     final db = await _db;
-    await db.insert(
-      AoneDbSchema.songsTable,
-      song.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.transaction((txn) => _upsertInTxn(txn, song));
   }
 
   @override
   Future<void> upsertSongs(List<Song> songs) async {
     if (songs.isEmpty) return;
     final db = await _db;
-    final batch = db.batch();
-    for (final song in songs) {
-      batch.insert(
-        AoneDbSchema.songsTable,
-        song.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+    await db.transaction((txn) async {
+      for (final song in songs) {
+        await _upsertInTxn(txn, song);
+      }
+    });
   }
 
   @override
