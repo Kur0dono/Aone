@@ -8,6 +8,7 @@ import '../services/aone_database.dart';
 abstract interface class SongRepository {
   Future<void> upsertSong(Song song);
   Future<void> upsertSongs(List<Song> songs);
+  Future<void> syncLocalSongs(List<Song> scanned, {bool Function(String path)? isGone});
   Future<Song?> getSongById(String id);
   Future<List<Song>> getAllSongs();
   Future<List<Song>> getSongsBySource(SongSource source);
@@ -68,6 +69,45 @@ class SqfliteSongRepository implements SongRepository {
     await db.transaction((txn) async {
       for (final song in songs) {
         await _upsertInTxn(txn, song);
+      }
+    });
+  }
+
+  @override
+  Future<void> syncLocalSongs(List<Song> scanned, {bool Function(String path)? isGone}) async {
+    final db = await _db;
+    final checkGone = isGone ?? (_) => false;
+    await db.transaction((txn) async {
+      for (final song in scanned) {
+        await _upsertInTxn(txn, song);
+      }
+
+      final keepPaths = scanned.map((s) => s.path).whereType<String>().toSet();
+      final existing = await txn.query(
+        AoneDbSchema.songsTable,
+        columns: ['id', 'path'],
+        where: 'source = ?',
+        whereArgs: [SongSource.local.value],
+      );
+
+      final toDelete = <String>[];
+      for (final row in existing) {
+        final path = row['path'] as String?;
+        if (path == null || keepPaths.contains(path)) continue;
+        if (checkGone(path)) {
+          toDelete.add(row['id'] as String);
+        }
+      }
+
+      // Chunk deletes so older SQLite builds stay under the 999 bound-parameter limit.
+      for (var i = 0; i < toDelete.length; i += 500) {
+        final chunk = toDelete.sublist(i, i + 500 > toDelete.length ? toDelete.length : i + 500);
+        final placeholders = List.filled(chunk.length, '?').join(',');
+        await txn.delete(
+          AoneDbSchema.songsTable,
+          where: 'id IN ($placeholders)',
+          whereArgs: chunk,
+        );
       }
     });
   }

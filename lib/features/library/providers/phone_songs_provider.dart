@@ -89,7 +89,7 @@ class PhoneSongsNotifier extends Notifier<PhoneSongsState> {
     try {
       final scanned = await service.querySongs();
       final repo = ref.read(songRepositoryProvider);
-      await repo.upsertSongs(scanned);
+      await repo.syncLocalSongs(scanned, isGone: service.isFileGone);
       final local = await repo.getLocalSongs(sort: state.sort);
       state = state.copyWith(scanning: false, songs: local, clearError: true);
       ref.invalidate(songsProvider);

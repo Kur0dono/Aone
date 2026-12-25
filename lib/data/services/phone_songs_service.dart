@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -19,11 +21,34 @@ String? codecFromExtension(String? ext) {
   };
 }
 
+/// Returns true only when [path] is missing while its storage volume is mounted.
+///
+/// If a file sits on an unmounted SD card (its parent/volume root does not exist),
+/// this returns false so a temporarily removed card does not wipe songs or playlists.
+bool isLocalFileGone(String path) {
+  final file = File(path);
+  if (file.existsSync()) return false;
+
+  // On Android storage paths like /storage/emulated/0/... or /storage/XXXX-XXXX/...,
+  // check that the volume root still exists before treating the file as deleted.
+  final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+  if (segments.length >= 2 && segments[0] == 'storage') {
+    final volumeRoot = segments[1] == 'emulated' && segments.length >= 3
+        ? '/storage/emulated/${segments[2]}'
+        : '/storage/${segments[1]}';
+    if (!Directory(volumeRoot).existsSync()) return false;
+  } else if (!file.parent.existsSync()) {
+    return false;
+  }
+  return true;
+}
+
 /// Service that checks audio permission and scans songs stored on the phone.
 abstract interface class PhoneSongsService {
   Future<bool> hasPermission();
   Future<bool> requestPermission();
   Future<List<Song>> querySongs();
+  bool isFileGone(String path);
 }
 
 /// Android implementation backed by `permission_handler` and `on_audio_query_pluse`.
@@ -88,6 +113,9 @@ class DevicePhoneSongsService implements PhoneSongsService {
     }
     return songs;
   }
+
+  @override
+  bool isFileGone(String path) => isLocalFileGone(path);
 }
 
 final phoneSongsServiceProvider = Provider<PhoneSongsService>((ref) {
