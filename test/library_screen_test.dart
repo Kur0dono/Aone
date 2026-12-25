@@ -2,12 +2,46 @@ import 'package:aone/core/theme/app_theme.dart';
 import 'package:aone/data/models/playlist.dart';
 import 'package:aone/data/models/song.dart';
 import 'package:aone/data/repositories/song_repository.dart';
+import 'package:aone/data/services/phone_songs_service.dart';
 import 'package:aone/features/library/providers/library_provider.dart';
+import 'package:aone/features/library/providers/phone_songs_provider.dart';
 import 'package:aone/features/library/screens/library_screen.dart';
 import 'package:aone/features/library/widgets/library_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _StubPhoneSongsService implements PhoneSongsService {
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<List<Song>?> querySongs() async => const [];
+
+  @override
+  Future<List<Song>?> scanSongs() async => const [];
+
+  @override
+  bool isFileGone(String path) => false;
+}
+
+class _FixedPhoneSongsNotifier extends PhoneSongsNotifier {
+  _FixedPhoneSongsNotifier(this._songs);
+  final List<Song> _songs;
+
+  @override
+  PhoneSongsState build() => PhoneSongsState(
+        checked: true,
+        hasPermission: true,
+        songs: _songs,
+      );
+
+  @override
+  Future<void> checkPermission() async {}
+}
 
 Widget _wrapLibrary({
   List<Song> songs = const [],
@@ -23,6 +57,8 @@ Widget _wrapLibrary({
       downloadedSongsProvider.overrideWith((ref) async => downloaded),
       localSongsProvider.overrideWith((ref) async => local),
       playlistSummariesProvider.overrideWith((ref) async => playlists),
+      phoneSongsServiceProvider.overrideWithValue(_StubPhoneSongsService()),
+      phoneSongsProvider.overrideWith(() => _FixedPhoneSongsNotifier(local)),
     ],
     child: MaterialApp(
       theme: AppTheme.dark,
@@ -97,7 +133,7 @@ void main() {
 
     await tester.tap(find.text('On my phone'));
     await tester.pumpAndSettle();
-    expect(find.text('No phone songs found'), findsOneWidget);
+    expect(find.text('No songs yet, try search'), findsOneWidget);
     expect(find.text('Scan Device'), findsWidgets);
   });
 
