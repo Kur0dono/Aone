@@ -1,7 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:on_audio_query_pluse/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/song.dart';
@@ -21,6 +21,32 @@ String? codecFromExtension(String? ext) {
   };
 }
 
+/// Converts a map returned by `PhoneSongsChannel.kt` into a [Song].
+Song parsePhoneSongMap(Map<Object?, Object?> map) {
+  final id = map['id'];
+  final path = map['path'] as String?;
+  final durationMs = (map['durationMs'] as num?)?.toInt() ?? 0;
+  final sizeBytes = (map['sizeBytes'] as num?)?.toInt();
+  final addedAtMs = (map['addedAt'] as num?)?.toInt();
+  final codec = map['codec'] as String? ??
+      (path == null ? null : codecFromExtension(path.split('.').last));
+
+  return Song(
+    id: 'local_$id',
+    source: SongSource.local,
+    path: path,
+    contentUri: map['contentUri'] as String?,
+    title: (map['title'] as String?) ?? 'Unknown title',
+    artist: (map['artist'] as String?) ?? 'Unknown artist',
+    duration: Duration(milliseconds: durationMs),
+    thumbnail: map['artUri'] as String?,
+    codec: codec,
+    bitrate: (map['bitrateKbps'] as num?)?.toInt(),
+    size: (sizeBytes != null && sizeBytes > 0) ? sizeBytes : null,
+    addedAt: addedAtMs == null ? null : DateTime.fromMillisecondsSinceEpoch(addedAtMs),
+  );
+}
+
 /// Returns true only when [path] is missing while its storage volume is mounted.
 ///
 /// If a file sits on an unmounted SD card (its parent/volume root does not exist),
@@ -29,8 +55,6 @@ bool isLocalFileGone(String path) {
   final file = File(path);
   if (file.existsSync()) return false;
 
-  // On Android storage paths like /storage/emulated/0/... or /storage/XXXX-XXXX/...,
-  // check that the volume root still exists before treating the file as deleted.
   final segments = path.split('/').where((s) => s.isNotEmpty).toList();
   if (segments.length >= 2 && segments[0] == 'storage') {
     final volumeRoot = segments[1] == 'emulated' && segments.length >= 3
@@ -47,15 +71,20 @@ bool isLocalFileGone(String path) {
 abstract interface class PhoneSongsService {
   Future<bool> hasPermission();
   Future<bool> requestPermission();
-  Future<List<Song>> querySongs();
+
+  /// Fast read from Android's MediaStore index. Returns null if unreadable.
+  Future<List<Song>?> querySongs();
+
+  /// Runs Android's MediaScanner on Music/Download/Telegram folders, then queries.
+  /// Returns null if unreadable.
+  Future<List<Song>?> scanSongs();
+
   bool isFileGone(String path);
 }
 
-/// Android implementation backed by `permission_handler` and `on_audio_query_pluse`.
+/// Android implementation backed by `permission_handler` and `PhoneSongsChannel.kt`.
 class DevicePhoneSongsService implements PhoneSongsService {
-  DevicePhoneSongsService({OnAudioQuery? audioQuery}) : _audioQuery = audioQuery ?? OnAudioQuery();
-
-  final OnAudioQuery _audioQuery;
+  static const MethodChannel _channel = MethodChannel('aone/phone_songs');
 
   @override
   Future<bool> hasPermission() async {
@@ -73,45 +102,18 @@ class DevicePhoneSongsService implements PhoneSongsService {
   }
 
   @override
-  Future<List<Song>> querySongs() async {
+  Future<List<Song>?> querySongs() => _invokeSongList('query');
+
+  @override
+  Future<List<Song>?> scanSongs() => _invokeSongList('scan');
+
+  Future<List<Song>?> _invokeSongList(String method) async {
     final granted = await hasPermission();
-    if (!granted) return const [];
+    if (!granted) return null;
 
-    final models = await _audioQuery.querySongs(
-      sortType: SongSortType.DATE_ADDED,
-      orderType: OrderType.DESC_OR_GREATER,
-      uriType: UriType.EXTERNAL,
-      ignoreCase: true,
-    );
-
-    final songs = <Song>[];
-    for (final m in models) {
-      final durationMs = m.duration ?? 0;
-      if (durationMs < kMinLocalSongDurationMs) continue;
-
-      final artist = (m.artist == null || m.artist!.trim().isEmpty || m.artist == '<unknown>')
-          ? 'Unknown artist'
-          : m.artist!.trim();
-      final title = m.title.trim().isEmpty ? m.displayNameWOExt : m.title.trim();
-
-      songs.add(
-        Song(
-          id: 'local_${m.id}',
-          source: SongSource.local,
-          path: m.data,
-          contentUri: m.uri,
-          title: title,
-          artist: artist,
-          duration: Duration(milliseconds: durationMs),
-          codec: codecFromExtension(m.fileExtension),
-          size: m.size > 0 ? m.size : null,
-          addedAt: m.dateAdded == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(m.dateAdded! * 1000),
-        ),
-      );
-    }
-    return songs;
+    final raw = await _channel.invokeListMethod<Map<Object?, Object?>>(method);
+    if (raw == null) return null;
+    return raw.map(parsePhoneSongMap).toList();
   }
 
   @override

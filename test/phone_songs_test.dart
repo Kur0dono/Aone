@@ -7,6 +7,7 @@ import 'package:aone/features/library/widgets/on_my_phone_tab.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePhoneSongsService implements PhoneSongsService {
   _FakePhoneSongsService({
@@ -19,6 +20,7 @@ class _FakePhoneSongsService implements PhoneSongsService {
   List<Song> songs;
   Set<String> gonePaths;
   int queryCalls = 0;
+  int scanCalls = 0;
 
   @override
   Future<bool> hasPermission() async => granted;
@@ -30,8 +32,14 @@ class _FakePhoneSongsService implements PhoneSongsService {
   }
 
   @override
-  Future<List<Song>> querySongs() async {
+  Future<List<Song>?> querySongs() async {
     queryCalls += 1;
+    return songs;
+  }
+
+  @override
+  Future<List<Song>?> scanSongs() async {
+    scanCalls += 1;
     return songs;
   }
 
@@ -57,8 +65,25 @@ class _FakeSongRepository implements SongRepository {
   Future<void> syncLocalSongs(List<Song> scanned, {bool Function(String path)? isGone}) async {
     syncLocalCalls += 1;
     final checkGone = isGone ?? (_) => false;
+    final idByPath = <String, String>{
+      for (final s in _songs.values)
+        if (s.source == SongSource.local && s.path != null) s.path!: s.id,
+    };
     for (final s in scanned) {
-      _songs[s.id] = s;
+      final oldId = s.path == null ? null : idByPath[s.path!];
+      if (oldId != null) {
+        final old = _songs[oldId]!;
+        _songs[oldId] = s.copyWith(
+          id: oldId,
+          liked: old.liked,
+          playCount: old.playCount,
+          lastPlayedAt: old.lastPlayedAt,
+          addedAt: old.addedAt,
+          downloadedPath: old.downloadedPath,
+        );
+      } else {
+        _songs[s.id] = s;
+      }
     }
     final keep = scanned.map((s) => s.path).whereType<String>().toSet();
     final removeIds = _songs.values
@@ -109,7 +134,10 @@ class _FakeSongRepository implements SongRepository {
   Future<List<Song>> getMostPlayedSongs({int limit = 20}) async => const [];
 
   @override
-  Future<void> setLiked(String songId, {required bool liked}) async {}
+  Future<void> setLiked(String songId, {required bool liked}) async {
+    final existing = _songs[songId];
+    if (existing != null) _songs[songId] = existing.copyWith(liked: liked);
+  }
 
   @override
   Future<void> recordPlay(String songId, {DateTime? playedAt}) async {}
@@ -145,6 +173,10 @@ void main() {
     addedAt: DateTime.fromMillisecondsSinceEpoch(2000),
   );
 
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('codecFromExtension maps supported audio formats', () {
     expect(codecFromExtension('mp3'), 'MP3');
     expect(codecFromExtension('.FLAC'), 'FLAC');
@@ -156,7 +188,30 @@ void main() {
     expect(codecFromExtension('txt'), isNull);
   });
 
-  test('PhoneSongsNotifier checks permission, scans, saves, and sorts', () async {
+  test('parsePhoneSongMap converts channel map with bitrate and artUri', () {
+    final song = parsePhoneSongMap({
+      'id': 42,
+      'path': '/storage/emulated/0/Music/test.flac',
+      'contentUri': 'content://media/external/audio/media/42',
+      'title': 'Test FLAC',
+      'artist': 'Artist',
+      'durationMs': 210000,
+      'sizeBytes': 15400000,
+      'codec': 'FLAC',
+      'bitrateKbps': 940,
+      'artUri': 'content://media/external/audio/albumart/7',
+      'addedAt': 1700000000000,
+    });
+
+    expect(song.id, 'local_42');
+    expect(song.source, SongSource.local);
+    expect(song.codec, 'FLAC');
+    expect(song.bitrate, 940);
+    expect(song.size, 15400000);
+    expect(song.thumbnail, 'content://media/external/audio/albumart/7');
+  });
+
+  test('PhoneSongsNotifier checks permission, auto-loads, scans, and persists sort', () async {
     final service = _FakePhoneSongsService(granted: false, songs: [songA, songB]);
     final repo = _FakeSongRepository();
     final container = ProviderContainer(
@@ -173,7 +228,7 @@ void main() {
     await container.read(phoneSongsProvider.notifier).requestPermissionAndScan();
     var state = container.read(phoneSongsProvider);
     expect(state.hasPermission, isTrue);
-    expect(service.queryCalls, 1);
+    expect(service.scanCalls, 1);
     expect(repo.syncLocalCalls, 1);
     expect(state.songs.map((s) => s.id).toList(), [songB.id, songA.id]);
     expect(state.totalBytes, 32200000);
@@ -182,9 +237,43 @@ void main() {
     state = container.read(phoneSongsProvider);
     expect(state.songs.map((s) => s.id).toList(), [songA.id, songB.id]);
 
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('phoneSort'), PhoneSort.title.name);
+
     await container.read(phoneSongsProvider.notifier).setSort(PhoneSort.artist);
     state = container.read(phoneSongsProvider);
     expect(state.songs.map((s) => s.id).toList(), [songB.id, songA.id]);
+  });
+
+  test('rescanning a file with a new MediaStore id keeps old id and likes', () async {
+    final repo = _FakeSongRepository();
+    await repo.upsertSong(songA);
+    await repo.setLiked(songA.id, liked: true);
+
+    final samePathNewId = songA.copyWith(id: 'local_999', title: 'Alpha Renamed', liked: false);
+    await repo.syncLocalSongs([samePathNewId]);
+
+    final all = await repo.getAllSongs();
+    expect(all.length, 1);
+    expect(all.first.id, songA.id);
+    expect(all.first.title, 'Alpha Renamed');
+    expect(all.first.liked, isTrue);
+  });
+
+  test('checkPermission auto-refreshes songs when access is already granted', () async {
+    final service = _FakePhoneSongsService(granted: true, songs: [songA]);
+    final repo = _FakeSongRepository();
+    final container = ProviderContainer(
+      overrides: [
+        phoneSongsServiceProvider.overrideWithValue(service),
+        songRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(phoneSongsProvider.notifier).checkPermission();
+    expect(service.queryCalls, 1);
+    expect(container.read(phoneSongsProvider).songs.map((s) => s.id).toList(), [songA.id]);
   });
 
   test('scan removes deleted files but keeps songs on an unmounted SD card', () async {

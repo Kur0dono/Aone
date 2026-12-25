@@ -233,8 +233,10 @@ class _OnMyPhoneTabState extends ConsumerState<OnMyPhoneTab> {
         return SongRow(
           title: song.title,
           artist: song.artist,
+          artUrl: song.thumbnail,
           duration: song.duration,
           codec: song.codec,
+          bitrateKbps: song.bitrate,
           sizeBytes: song.size,
           onTap: () => _playAt(state.songs, songIndex),
           onMore: widget.onSongMore == null ? null : () => widget.onSongMore!(song),

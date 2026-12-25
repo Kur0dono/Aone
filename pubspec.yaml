@@ -42,7 +42,6 @@ dependencies:
   path: ^1.9.1
   shared_preferences: ^2.5.6
   permission_handler: ^13.1.1
-  on_audio_query_pluse: ^3.0.7
   path_provider: ^2.1.7
   cached_network_image: ^4.1.2
 dev_dependencies:

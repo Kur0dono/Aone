@@ -19,7 +19,10 @@ class _StubPhoneSongsService implements PhoneSongsService {
   Future<bool> requestPermission() async => false;
 
   @override
-  Future<List<Song>> querySongs() async => const [];
+  Future<List<Song>?> querySongs() async => const [];
+
+  @override
+  Future<List<Song>?> scanSongs() async => const [];
 
   @override
   bool isFileGone(String path) => false;

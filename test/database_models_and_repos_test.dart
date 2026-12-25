@@ -24,8 +24,25 @@ class _InMemorySongRepository implements SongRepository {
   @override
   Future<void> syncLocalSongs(List<Song> scanned, {bool Function(String path)? isGone}) async {
     final checkGone = isGone ?? (_) => false;
+    final idByPath = <String, String>{
+      for (final s in _songs.values)
+        if (s.source == SongSource.local && s.path != null) s.path!: s.id,
+    };
     for (final song in scanned) {
-      _songs[song.id] = song;
+      final oldId = song.path == null ? null : idByPath[song.path!];
+      if (oldId != null) {
+        final old = _songs[oldId]!;
+        _songs[oldId] = song.copyWith(
+          id: oldId,
+          liked: old.liked,
+          playCount: old.playCount,
+          lastPlayedAt: old.lastPlayedAt,
+          addedAt: old.addedAt,
+          downloadedPath: old.downloadedPath,
+        );
+      } else {
+        _songs[song.id] = song;
+      }
     }
     final keep = scanned.map((s) => s.path).whereType<String>().toSet();
     final removeIds = _songs.values

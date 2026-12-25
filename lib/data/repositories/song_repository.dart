@@ -78,11 +78,6 @@ class SqfliteSongRepository implements SongRepository {
     final db = await _db;
     final checkGone = isGone ?? (_) => false;
     await db.transaction((txn) async {
-      for (final song in scanned) {
-        await _upsertInTxn(txn, song);
-      }
-
-      final keepPaths = scanned.map((s) => s.path).whereType<String>().toSet();
       final existing = await txn.query(
         AoneDbSchema.songsTable,
         columns: ['id', 'path'],
@@ -90,6 +85,25 @@ class SqfliteSongRepository implements SongRepository {
         whereArgs: [SongSource.local.value],
       );
 
+      // Match by file path so a new MediaStore id never creates a duplicate or drops likes/playlists.
+      final existingIdByPath = <String, String>{};
+      for (final row in existing) {
+        final path = row['path'] as String?;
+        if (path != null) {
+          existingIdByPath[path] = row['id'] as String;
+        }
+      }
+
+      for (final song in scanned) {
+        final oldId = song.path == null ? null : existingIdByPath[song.path!];
+        if (oldId != null) {
+          await _upsertInTxn(txn, song.copyWith(id: oldId));
+        } else {
+          await _upsertInTxn(txn, song);
+        }
+      }
+
+      final keepPaths = scanned.map((s) => s.path).whereType<String>().toSet();
       final toDelete = <String>[];
       for (final row in existing) {
         final path = row['path'] as String?;
