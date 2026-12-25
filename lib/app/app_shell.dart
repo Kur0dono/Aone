@@ -4,9 +4,10 @@ import '../core/theme/app_theme.dart';
 import '../core/widgets/page_glow.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/library/screens/library_screen.dart';
+import '../features/player/widgets/mini_player.dart';
 import '../features/search/screens/search_screen.dart';
 
-/// The app's frame: the three tabs, the bottom bar and (soon) the mini player.
+/// The app's frame: the three tabs, the bottom bar and the mini player.
 /// Like the Kotlin app's AoneRoot.kt:
 /// - tabs slide sideways in tab order (220 ms, no fade);
 /// - each tab keeps its state while you're on another one;
@@ -19,7 +20,8 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
   static const _tabs = [
     (label: 'Home', icon: Icons.home_rounded),
     (label: 'Search', icon: Icons.search_rounded),
@@ -27,15 +29,15 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   ];
 
   // Built once and kept alive, so a tab doesn't lose its scroll position or search when you leave it.
-  final _pages = const [
-    HomeScreen(),
-    SearchScreen(),
-    LibraryScreen(),
-  ];
+  final _pages = const [HomeScreen(), SearchScreen(), LibraryScreen()];
 
   int _tab = 0;
   int _from = 0;
-  late final _slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
+  late final _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
 
   @override
   void dispose() {
@@ -68,7 +70,9 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
               animation: _slide,
               builder: (context, _) {
                 final t = Curves.fastOutSlowIn.transform(_slide.value);
-                final dir = _tab > _from ? 1.0 : -1.0; // moving right: new tab comes in from the right
+                final dir = _tab > _from
+                    ? 1.0
+                    : -1.0; // moving right: new tab comes in from the right
                 final sliding = _slide.isAnimating;
                 return Stack(
                   children: [
@@ -85,8 +89,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
             bottomNavigationBar: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // #12 (Yabtsega): the mini player goes here, directly above the tab bar.
-                const SizedBox.shrink(),
+                const MiniPlayer(),
                 _TabBar(tabs: _tabs, selected: _tab, onSelect: _go),
               ],
             ),
@@ -97,7 +100,8 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   }
 
   /// A tab page: slid by [dx] screen widths, or kept alive but hidden (no drawing, no taps, no animations).
-  Widget _layer(Widget page, {required bool shown, required double dx}) => Offstage(
+  Widget _layer(Widget page, {required bool shown, required double dx}) =>
+      Offstage(
         offstage: !shown,
         child: TickerMode(
           enabled: shown,
@@ -107,7 +111,11 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.tabs, required this.selected, required this.onSelect});
+  const _TabBar({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+  });
   final List<({String label, IconData icon})> tabs;
   final int selected;
   final ValueChanged<int> onSelect;
@@ -134,9 +142,20 @@ class _TabBar extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Column(
                           children: [
-                            Icon(tab.icon, color: i == selected ? Colors.white : AoneColors.faint),
-                            Text(tab.label,
-                                style: labelStyle.copyWith(color: i == selected ? Colors.white : AoneColors.faint)),
+                            Icon(
+                              tab.icon,
+                              color: i == selected
+                                  ? Colors.white
+                                  : AoneColors.faint,
+                            ),
+                            Text(
+                              tab.label,
+                              style: labelStyle.copyWith(
+                                color: i == selected
+                                    ? Colors.white
+                                    : AoneColors.faint,
+                              ),
+                            ),
                           ],
                         ),
                       ),

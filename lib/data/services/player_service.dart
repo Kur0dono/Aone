@@ -87,7 +87,7 @@ class PlayerService {
 
   bool autoplay = true;
 
-  /// Finds songs like the given one. Autoplay does nothing until this is set.
+  /// Finds songs like the given one, for Autoplay.
   Future<List<Song>> Function(Song song)? similarSongs;
 
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
@@ -294,11 +294,32 @@ class PlayerService {
   }
 }
 
+/// The song the mini player shows. Null until something plays.
+class NowPlaying extends Notifier<Song?> {
+  @override
+  Song? build() => null;
+
+  void show(Song? song) => state = song;
+}
+
+final nowPlayingProvider = NotifierProvider<NowPlaying, Song?>(NowPlaying.new);
+
 final playerServiceProvider = Provider((ref) {
-  final service = PlayerService(
-    ref.watch(ytDlpServiceProvider),
-    ref.watch(songRepositoryProvider),
+  final yt = ref.watch(ytDlpServiceProvider);
+  final service = PlayerService(yt, ref.watch(songRepositoryProvider));
+  // Autoplay: when the queue ends, add YouTube songs like the last one.
+  service.similarSongs = (song) async {
+    final id = song.youtubeId;
+    if (id == null) {
+      return [];
+    }
+    return [for (final track in await yt.related(id)) Song.fromYtTrack(track)];
+  };
+  final nowPlaying = ref.read(nowPlayingProvider.notifier);
+  final changes = service.changes.listen(
+    (_) => nowPlaying.show(service.queue.current),
   );
+  ref.onDispose(changes.cancel);
   ref.onDispose(service.dispose);
   return service;
 });
