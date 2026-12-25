@@ -8,7 +8,9 @@ import '../../../data/models/playlist.dart';
 import '../../../data/models/song.dart';
 import '../../../data/repositories/song_repository.dart';
 import '../providers/library_provider.dart';
+import '../providers/phone_songs_provider.dart';
 import '../widgets/library_cards.dart';
+import '../widgets/on_my_phone_tab.dart';
 
 /// Library tab screen with All, Playlists, Downloaded, and On my phone tabs.
 ///
@@ -37,11 +39,13 @@ class LibraryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(libraryTabProvider);
+    final phoneState = ref.watch(phoneSongsProvider);
     final songs = ref.watch(songsProvider).value ?? const <Song>[];
     final liked = ref.watch(likedSongsProvider).value ?? const <Song>[];
     final downloaded = ref.watch(downloadedSongsProvider).value ?? const <Song>[];
     final local = ref.watch(localSongsProvider).value ?? const <Song>[];
     final playlists = ref.watch(playlistSummariesProvider).value ?? const <PlaylistSummary>[];
+    final isScanning = scanning || phoneState.scanning;
 
     final text = Theme.of(context).textTheme;
 
@@ -53,7 +57,7 @@ class LibraryScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: Row(
                 children: [
                   Text('Library', style: text.titleLarge),
@@ -72,10 +76,10 @@ class LibraryScreen extends ConsumerWidget {
                   const Spacer(),
                   if (tab == LibraryTab.phone)
                     LibraryPillButton(
-                      label: scanning ? 'Scanning...' : 'Scan Device',
-                      icon: scanning ? null : Icons.add_rounded,
+                      label: isScanning ? 'Scanning...' : 'Scan Device',
+                      icon: isScanning ? null : Icons.add_rounded,
                       primary: false,
-                      onPressed: onScanDevice ?? () {},
+                      onPressed: onScanDevice ?? () => ref.read(phoneSongsProvider.notifier).scan(),
                     )
                   else
                     LibraryPillButton(
@@ -138,12 +142,7 @@ class LibraryScreen extends ConsumerWidget {
                     onSongTap: onSongTap,
                     onSongMore: onSongMore,
                   ),
-                LibraryTab.phone => _SongsListTab(
-                    songs: local,
-                    emptyTitle: 'No phone songs found',
-                    emptyMessage: 'Tap Scan Device to find audio files saved on your phone.',
-                    actionLabel: scanning ? 'Scanning...' : 'Scan Device',
-                    onAction: onScanDevice,
+                LibraryTab.phone => OnMyPhoneTab(
                     onSongTap: onSongTap,
                     onSongMore: onSongMore,
                   ),
@@ -364,8 +363,6 @@ class _SongsListTab extends StatelessWidget {
     required this.songs,
     required this.emptyTitle,
     required this.emptyMessage,
-    this.actionLabel,
-    this.onAction,
     this.onSongTap,
     this.onSongMore,
   });
@@ -373,8 +370,6 @@ class _SongsListTab extends StatelessWidget {
   final List<Song> songs;
   final String emptyTitle;
   final String emptyMessage;
-  final String? actionLabel;
-  final VoidCallback? onAction;
   final ValueChanged<Song>? onSongTap;
   final ValueChanged<Song>? onSongMore;
 
@@ -384,8 +379,6 @@ class _SongsListTab extends StatelessWidget {
       return _EmptyState(
         title: emptyTitle,
         message: emptyMessage,
-        actionLabel: actionLabel,
-        onAction: onAction,
       );
     }
     return ListView.builder(
