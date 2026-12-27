@@ -87,23 +87,48 @@ class SqfliteSongRepository implements SongRepository {
 
       // Match by file path so a new MediaStore id never creates a duplicate or drops likes/playlists.
       final existingIdByPath = <String, String>{};
+      final existingPathById = <String, String?>{};
+      final takenIds = <String>{};
       for (final row in existing) {
+        final id = row['id'] as String;
         final path = row['path'] as String?;
+        takenIds.add(id);
+        existingPathById[id] = path;
         if (path != null) {
-          existingIdByPath[path] = row['id'] as String;
+          existingIdByPath[path] = id;
         }
       }
+
+      final keepPaths = scanned.map((s) => s.path).whereType<String>().toSet();
 
       for (final song in scanned) {
         final oldId = song.path == null ? null : existingIdByPath[song.path!];
         if (oldId != null) {
           await _upsertInTxn(txn, song.copyWith(id: oldId));
-        } else {
-          await _upsertInTxn(txn, song);
+          continue;
         }
+
+        // Guard against Android reusing a MediaStore id for a different file.
+        var candidateId = song.id;
+        if (takenIds.contains(candidateId)) {
+          final ownerPath = existingPathById[candidateId];
+          final ownerStillKept = ownerPath == null || keepPaths.contains(ownerPath) || !checkGone(ownerPath);
+          if (ownerStillKept) {
+            final suffixBase = song.path?.hashCode.toUnsigned(32) ?? 1;
+            var attempt = 0;
+            do {
+              candidateId = attempt == 0 ? '${song.id}_$suffixBase' : '${song.id}_${suffixBase}_$attempt';
+              attempt++;
+            } while (takenIds.contains(candidateId));
+          }
+        }
+
+        takenIds.add(candidateId);
+        existingPathById[candidateId] = song.path;
+        if (song.path != null) existingIdByPath[song.path!] = candidateId;
+        await _upsertInTxn(txn, song.copyWith(id: candidateId));
       }
 
-      final keepPaths = scanned.map((s) => s.path).whereType<String>().toSet();
       final toDelete = <String>[];
       for (final row in existing) {
         final path = row['path'] as String?;
