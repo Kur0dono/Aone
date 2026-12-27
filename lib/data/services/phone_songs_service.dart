@@ -79,6 +79,9 @@ abstract interface class PhoneSongsService {
   /// Returns null if unreadable.
   Future<List<Song>?> scanSongs();
 
+  /// Loads embedded/cached cover art bytes for a local `content://` URI, or null if none.
+  Future<Uint8List?> getArtwork(String artUri);
+
   bool isFileGone(String path);
 }
 
@@ -114,6 +117,16 @@ class DevicePhoneSongsService implements PhoneSongsService {
     final raw = await _channel.invokeListMethod<Map<Object?, Object?>>(method);
     if (raw == null) return null;
     return raw.map(parsePhoneSongMap).toList();
+  }
+
+  @override
+  Future<Uint8List?> getArtwork(String artUri) async {
+    if (artUri.isEmpty) return null;
+    try {
+      return await _channel.invokeMethod<Uint8List>('artwork', {'uri': artUri});
+    } on PlatformException {
+      return null;
+    }
   }
 
   @override

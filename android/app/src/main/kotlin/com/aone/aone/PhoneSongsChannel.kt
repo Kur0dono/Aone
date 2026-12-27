@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -57,6 +58,15 @@ object PhoneSongsChannel {
                         result.success(isGone(path))
                     }
                 }
+                "artwork" -> pool.execute {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrBlank()) {
+                        main.post { result.success(null) }
+                    } else {
+                        val bytes = loadArtwork(app, uri)
+                        main.post { result.success(bytes) }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -88,6 +98,10 @@ object PhoneSongsChannel {
         val f = File(path)
         return !f.exists() && Environment.getExternalStorageState(f) == Environment.MEDIA_MOUNTED
     }
+
+    private fun loadArtwork(context: Context, uriString: String): ByteArray? = runCatching {
+        context.contentResolver.openInputStream(Uri.parse(uriString))?.use { it.readBytes() }
+    }.getOrNull()
 
     private fun query(context: Context): List<Map<String, Any?>>? {
         if (!hasPermission(context)) return null

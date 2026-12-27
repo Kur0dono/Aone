@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/song_row.dart';
 import '../../../data/models/song.dart';
+import '../../../data/services/phone_songs_service.dart';
 import '../../../data/services/player_service.dart';
 import '../providers/phone_songs_provider.dart';
 import 'library_cards.dart';
@@ -233,7 +236,7 @@ class _OnMyPhoneTabState extends ConsumerState<OnMyPhoneTab> {
         return SongRow(
           title: song.title,
           artist: song.artist,
-          artUrl: song.thumbnail,
+          artwork: song.thumbnail == null ? null : _LocalArtwork(uri: song.thumbnail!),
           duration: song.duration,
           codec: song.codec,
           bitrateKbps: song.bitrate,
@@ -290,6 +293,60 @@ class _PhoneEmptyView extends StatelessWidget {
           LibraryPillButton(label: buttonLabel, icon: icon, onPressed: onButton),
         ],
       ),
+    );
+  }
+}
+
+/// Loads local album art bytes from `PhoneSongsChannel` and caches them in memory.
+class _LocalArtwork extends ConsumerStatefulWidget {
+  const _LocalArtwork({required this.uri});
+  final String uri;
+
+  @override
+  ConsumerState<_LocalArtwork> createState() => _LocalArtworkState();
+}
+
+class _LocalArtworkState extends ConsumerState<_LocalArtwork> {
+  static final Map<String, Future<Uint8List?>> _cache = {};
+  late Future<Uint8List?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load(widget.uri);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LocalArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uri != widget.uri) {
+      _future = _load(widget.uri);
+    }
+  }
+
+  Future<Uint8List?> _load(String uri) {
+    return _cache.putIfAbsent(
+      uri,
+      () => ref.read(phoneSongsServiceProvider).getArtwork(uri),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+        );
+      },
     );
   }
 }
