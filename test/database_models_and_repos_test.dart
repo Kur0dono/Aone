@@ -24,10 +24,16 @@ class _InMemorySongRepository implements SongRepository {
   @override
   Future<void> syncLocalSongs(List<Song> scanned, {bool Function(String path)? isGone}) async {
     final checkGone = isGone ?? (_) => false;
-    final idByPath = <String, String>{
-      for (final s in _songs.values)
-        if (s.source == SongSource.local && s.path != null) s.path!: s.id,
-    };
+    final idByPath = <String, String>{};
+    final pathById = <String, String?>{};
+    final takenIds = <String>{};
+    for (final s in _songs.values) {
+      if (s.source != SongSource.local) continue;
+      takenIds.add(s.id);
+      pathById[s.id] = s.path;
+      if (s.path != null) idByPath[s.path!] = s.id;
+    }
+    final keep = scanned.map((s) => s.path).whereType<String>().toSet();
     for (final song in scanned) {
       final oldId = song.path == null ? null : idByPath[song.path!];
       if (oldId != null) {
@@ -40,11 +46,26 @@ class _InMemorySongRepository implements SongRepository {
           addedAt: old.addedAt,
           downloadedPath: old.downloadedPath,
         );
-      } else {
-        _songs[song.id] = song;
+        continue;
       }
+      var candidateId = song.id;
+      if (takenIds.contains(candidateId)) {
+        final ownerPath = pathById[candidateId];
+        final ownerStillKept = ownerPath == null || keep.contains(ownerPath) || !checkGone(ownerPath);
+        if (ownerStillKept) {
+          final suffixBase = song.path?.hashCode.toUnsigned(32) ?? 1;
+          var attempt = 0;
+          do {
+            candidateId = attempt == 0 ? '${song.id}_$suffixBase' : '${song.id}_${suffixBase}_$attempt';
+            attempt++;
+          } while (takenIds.contains(candidateId));
+        }
+      }
+      takenIds.add(candidateId);
+      pathById[candidateId] = song.path;
+      if (song.path != null) idByPath[song.path!] = candidateId;
+      _songs[candidateId] = song.copyWith(id: candidateId);
     }
-    final keep = scanned.map((s) => s.path).whereType<String>().toSet();
     final removeIds = _songs.values
         .where((s) => s.source == SongSource.local && s.path != null && !keep.contains(s.path) && checkGone(s.path!))
         .map((s) => s.id)

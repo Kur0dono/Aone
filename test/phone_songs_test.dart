@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:aone/core/theme/app_theme.dart';
 import 'package:aone/data/models/song.dart';
 import 'package:aone/data/repositories/song_repository.dart';
@@ -44,6 +46,9 @@ class _FakePhoneSongsService implements PhoneSongsService {
   }
 
   @override
+  Future<Uint8List?> getArtwork(String artUri) async => null;
+
+  @override
   bool isFileGone(String path) => gonePaths.contains(path);
 }
 
@@ -65,10 +70,16 @@ class _FakeSongRepository implements SongRepository {
   Future<void> syncLocalSongs(List<Song> scanned, {bool Function(String path)? isGone}) async {
     syncLocalCalls += 1;
     final checkGone = isGone ?? (_) => false;
-    final idByPath = <String, String>{
-      for (final s in _songs.values)
-        if (s.source == SongSource.local && s.path != null) s.path!: s.id,
-    };
+    final idByPath = <String, String>{};
+    final pathById = <String, String?>{};
+    final takenIds = <String>{};
+    for (final s in _songs.values) {
+      if (s.source != SongSource.local) continue;
+      takenIds.add(s.id);
+      pathById[s.id] = s.path;
+      if (s.path != null) idByPath[s.path!] = s.id;
+    }
+    final keep = scanned.map((s) => s.path).whereType<String>().toSet();
     for (final s in scanned) {
       final oldId = s.path == null ? null : idByPath[s.path!];
       if (oldId != null) {
@@ -81,11 +92,26 @@ class _FakeSongRepository implements SongRepository {
           addedAt: old.addedAt,
           downloadedPath: old.downloadedPath,
         );
-      } else {
-        _songs[s.id] = s;
+        continue;
       }
+      var candidateId = s.id;
+      if (takenIds.contains(candidateId)) {
+        final ownerPath = pathById[candidateId];
+        final ownerStillKept = ownerPath == null || keep.contains(ownerPath) || !checkGone(ownerPath);
+        if (ownerStillKept) {
+          final suffixBase = s.path?.hashCode.toUnsigned(32) ?? 1;
+          var attempt = 0;
+          do {
+            candidateId = attempt == 0 ? '${s.id}_$suffixBase' : '${s.id}_${suffixBase}_$attempt';
+            attempt++;
+          } while (takenIds.contains(candidateId));
+        }
+      }
+      takenIds.add(candidateId);
+      pathById[candidateId] = s.path;
+      if (s.path != null) idByPath[s.path!] = candidateId;
+      _songs[candidateId] = s.copyWith(id: candidateId);
     }
-    final keep = scanned.map((s) => s.path).whereType<String>().toSet();
     final removeIds = _songs.values
         .where((s) => s.source == SongSource.local && s.path != null && !keep.contains(s.path) && checkGone(s.path!))
         .map((s) => s.id)
@@ -258,6 +284,33 @@ void main() {
     expect(all.first.id, songA.id);
     expect(all.first.title, 'Alpha Renamed');
     expect(all.first.liked, isTrue);
+  });
+
+  test('new file reusing another song MediaStore id gets a different id', () async {
+    final repo = _FakeSongRepository();
+    await repo.upsertSong(songA);
+    await repo.setLiked(songA.id, liked: true);
+
+    final songAMovedId = songA.copyWith(id: 'local_21', liked: false);
+    final songCReusedId = Song(
+      id: songA.id,
+      source: SongSource.local,
+      path: '/music/gamma.mp3',
+      title: 'Gamma',
+      artist: 'Other Artist',
+      duration: const Duration(minutes: 2),
+    );
+
+    await repo.syncLocalSongs([songAMovedId, songCReusedId]);
+
+    final all = await repo.getAllSongs();
+    expect(all.length, 2);
+    final savedA = all.firstWhere((s) => s.path == songA.path);
+    final savedC = all.firstWhere((s) => s.path == songCReusedId.path);
+    expect(savedA.id, songA.id);
+    expect(savedA.liked, isTrue);
+    expect(savedC.id, isNot(songA.id));
+    expect(savedC.liked, isFalse);
   });
 
   test('checkPermission auto-refreshes songs when access is already granted', () async {
