@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 
 /// One song line, used by every list (Search, Home, Library, playlists, queue…).
-/// Same as the Kotlin app's SongRow: art, title, artist · quality · size, length, then [trailing] and ⋮.
+/// Shows art, title, artist · quality · size, length, then [trailing] and ⋮.
 /// Leave out what a list doesn't have (no [duration] = no length; no [onMore] = no ⋮ button).
 class SongRow extends StatelessWidget {
   const SongRow({
