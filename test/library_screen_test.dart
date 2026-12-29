@@ -4,6 +4,7 @@ import 'package:aone/core/theme/app_theme.dart';
 import 'package:aone/data/models/playlist.dart';
 import 'package:aone/data/models/song.dart';
 import 'package:aone/data/repositories/song_repository.dart';
+import 'package:aone/data/services/download_service.dart';
 import 'package:aone/data/services/phone_songs_service.dart';
 import 'package:aone/features/library/providers/library_provider.dart';
 import 'package:aone/features/library/providers/phone_songs_provider.dart';
@@ -62,6 +63,7 @@ Widget _wrapLibrary({
       downloadedSongsProvider.overrideWith((ref) async => downloaded),
       localSongsProvider.overrideWith((ref) async => local),
       playlistSummariesProvider.overrideWith((ref) async => playlists),
+      storageProvider.overrideWith((ref) async => (free: 40, total: 100)),
       phoneSongsServiceProvider.overrideWithValue(_StubPhoneSongsService()),
       phoneSongsProvider.overrideWith(() => _FixedPhoneSongsNotifier(local)),
     ],
@@ -134,7 +136,7 @@ void main() {
 
     await tester.tap(find.text('Downloaded'));
     await tester.pumpAndSettle();
-    expect(find.text('No downloaded songs yet'), findsOneWidget);
+    expect(find.text('0 Downloaded Tracks'), findsOneWidget);
 
     await tester.tap(find.text('On my phone'));
     await tester.pumpAndSettle();

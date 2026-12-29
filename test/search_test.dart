@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aone/core/utils/format.dart';
 import 'package:aone/data/models/song.dart';
 import 'package:aone/data/models/yt_track.dart';
+import 'package:aone/data/repositories/song_repository.dart';
 import 'package:aone/data/services/player_service.dart';
 import 'package:aone/data/services/yt_dlp_service.dart';
 import 'package:aone/features/search/providers/search_provider.dart';
@@ -48,6 +49,21 @@ class FakePlayer implements PlayerService {
 
   @override
   Future<void> play(Song song) async => played.add(song);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The song table; only looks up [saved] songs.
+class FakeSongs implements SongRepository {
+  FakeSongs(this.saved);
+  final List<Song> saved;
+
+  @override
+  Future<Song?> getSongById(String id) async => saved.where((song) => song.id == id).firstOrNull;
+
+  @override
+  Future<List<Song>> getAllSongs() async => saved;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -158,11 +174,16 @@ void main() {
     });
   }
 
-  Future<FakePlayer> pumpWithPlayer(WidgetTester tester, FakeYt yt, String typed) async {
+  Future<FakePlayer> pumpWithPlayer(WidgetTester tester, FakeYt yt, String typed,
+      {List<Song> saved = const []}) async {
     final player = FakePlayer();
     addTearDown(player.errors.close);
     await tester.pumpWidget(ProviderScope(
-      overrides: [ytDlpServiceProvider.overrideWithValue(yt), playerServiceProvider.overrideWithValue(player)],
+      overrides: [
+        ytDlpServiceProvider.overrideWithValue(yt),
+        playerServiceProvider.overrideWithValue(player),
+        songRepositoryProvider.overrideWithValue(FakeSongs(saved)),
+      ],
       child: const MaterialApp(home: SearchScreen()),
     ));
     await tester.enterText(find.byType(TextField), typed);
@@ -178,6 +199,17 @@ void main() {
 
     expect(player.played.single.title, 'Two');
     expect(player.played.single.youtubeId, 'id_Two');
+  });
+
+  testWidgets('a downloaded song plays from its file', (tester) async {
+    final saved = Song.fromYtTrack(track('One')).copyWith(downloadedPath: '/music/one.m4a');
+    final player = await pumpWithPlayer(tester, FakeYt((q) async => [track('One')]), 'numbers', saved: [saved]);
+    await tester.pump();
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+
+    await tester.tap(find.text('One'));
+
+    expect(player.played.single.downloadedPath, '/music/one.m4a');
   });
 
   testWidgets('Play on the link card plays the pasted song', (tester) async {

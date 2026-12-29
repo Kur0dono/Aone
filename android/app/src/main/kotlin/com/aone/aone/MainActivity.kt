@@ -8,6 +8,7 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         YtDlpChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        DownloadChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
         PhoneSongsChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
     }
 }
