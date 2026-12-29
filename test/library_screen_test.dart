@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:aone/core/theme/app_theme.dart';
 import 'package:aone/data/models/playlist.dart';
 import 'package:aone/data/models/song.dart';
@@ -23,6 +25,9 @@ class _StubPhoneSongsService implements PhoneSongsService {
 
   @override
   Future<List<Song>?> scanSongs() async => const [];
+
+  @override
+  Future<Uint8List?> getArtwork(String artUri) async => null;
 
   @override
   bool isFileGone(String path) => false;
