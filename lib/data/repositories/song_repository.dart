@@ -100,10 +100,12 @@ class SqfliteSongRepository implements SongRepository {
       }
 
       final keepPaths = scanned.map((s) => s.path).whereType<String>().toSet();
+      final savedIds = <String>{};
 
       for (final song in scanned) {
         final oldId = song.path == null ? null : existingIdByPath[song.path!];
         if (oldId != null) {
+          savedIds.add(oldId);
           await _upsertInTxn(txn, song.copyWith(id: oldId));
           continue;
         }
@@ -124,6 +126,7 @@ class SqfliteSongRepository implements SongRepository {
         }
 
         takenIds.add(candidateId);
+        savedIds.add(candidateId);
         existingPathById[candidateId] = song.path;
         if (song.path != null) existingIdByPath[song.path!] = candidateId;
         await _upsertInTxn(txn, song.copyWith(id: candidateId));
@@ -131,10 +134,11 @@ class SqfliteSongRepository implements SongRepository {
 
       final toDelete = <String>[];
       for (final row in existing) {
+        final id = row['id'] as String;
         final path = row['path'] as String?;
-        if (path == null || keepPaths.contains(path)) continue;
+        if (savedIds.contains(id) || path == null || keepPaths.contains(path)) continue;
         if (checkGone(path)) {
-          toDelete.add(row['id'] as String);
+          toDelete.add(id);
         }
       }
 

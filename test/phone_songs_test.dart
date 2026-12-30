@@ -80,9 +80,11 @@ class _FakeSongRepository implements SongRepository {
       if (s.path != null) idByPath[s.path!] = s.id;
     }
     final keep = scanned.map((s) => s.path).whereType<String>().toSet();
+    final savedIds = <String>{};
     for (final s in scanned) {
       final oldId = s.path == null ? null : idByPath[s.path!];
       if (oldId != null) {
+        savedIds.add(oldId);
         final old = _songs[oldId]!;
         _songs[oldId] = s.copyWith(
           id: oldId,
@@ -108,12 +110,23 @@ class _FakeSongRepository implements SongRepository {
         }
       }
       takenIds.add(candidateId);
+      savedIds.add(candidateId);
       pathById[candidateId] = s.path;
       if (s.path != null) idByPath[s.path!] = candidateId;
-      _songs[candidateId] = s.copyWith(id: candidateId);
+      final existingOwner = _songs[candidateId];
+      _songs[candidateId] = existingOwner == null
+          ? s.copyWith(id: candidateId)
+          : s.copyWith(
+              id: candidateId,
+              liked: existingOwner.liked,
+              playCount: existingOwner.playCount,
+              lastPlayedAt: existingOwner.lastPlayedAt,
+              addedAt: existingOwner.addedAt,
+              downloadedPath: existingOwner.downloadedPath,
+            );
     }
     final removeIds = _songs.values
-        .where((s) => s.source == SongSource.local && s.path != null && !keep.contains(s.path) && checkGone(s.path!))
+        .where((s) => s.source == SongSource.local && !savedIds.contains(s.id) && s.path != null && !keep.contains(s.path) && checkGone(s.path!))
         .map((s) => s.id)
         .toList();
     for (final id in removeIds) {
@@ -284,6 +297,21 @@ void main() {
     expect(all.first.id, songA.id);
     expect(all.first.title, 'Alpha Renamed');
     expect(all.first.liked, isTrue);
+  });
+
+  test('renaming a file with the same MediaStore id keeps the row and like', () async {
+    final repo = _FakeSongRepository();
+    await repo.upsertSong(songA);
+    await repo.setLiked(songA.id, liked: true);
+
+    final renamed = songA.copyWith(path: '/music/alpha_renamed.mp3', title: 'Alpha Renamed', liked: false);
+    await repo.syncLocalSongs([renamed], isGone: (p) => p == songA.path);
+
+    final saved = await repo.getSongById(songA.id);
+    expect(saved, isNotNull);
+    expect(saved!.path, '/music/alpha_renamed.mp3');
+    expect(saved.title, 'Alpha Renamed');
+    expect(saved.liked, isTrue);
   });
 
   test('new file reusing another song MediaStore id gets a different id', () async {

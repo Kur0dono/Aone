@@ -34,9 +34,11 @@ class _InMemorySongRepository implements SongRepository {
       if (s.path != null) idByPath[s.path!] = s.id;
     }
     final keep = scanned.map((s) => s.path).whereType<String>().toSet();
+    final savedIds = <String>{};
     for (final song in scanned) {
       final oldId = song.path == null ? null : idByPath[song.path!];
       if (oldId != null) {
+        savedIds.add(oldId);
         final old = _songs[oldId]!;
         _songs[oldId] = song.copyWith(
           id: oldId,
@@ -62,12 +64,13 @@ class _InMemorySongRepository implements SongRepository {
         }
       }
       takenIds.add(candidateId);
+      savedIds.add(candidateId);
       pathById[candidateId] = song.path;
       if (song.path != null) idByPath[song.path!] = candidateId;
       _songs[candidateId] = song.copyWith(id: candidateId);
     }
     final removeIds = _songs.values
-        .where((s) => s.source == SongSource.local && s.path != null && !keep.contains(s.path) && checkGone(s.path!))
+        .where((s) => s.source == SongSource.local && !savedIds.contains(s.id) && s.path != null && !keep.contains(s.path) && checkGone(s.path!))
         .map((s) => s.id)
         .toList();
     for (final id in removeIds) {
