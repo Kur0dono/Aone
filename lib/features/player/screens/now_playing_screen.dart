@@ -8,6 +8,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/page_glow.dart';
 import '../../../data/services/play_queue.dart';
 import '../../../data/services/player_service.dart';
+import '../widgets/queue_sheet.dart';
 
 /// The full-screen player (#11), like the Kotlin app's NowPlayingScreen.kt.
 class NowPlayingScreen extends ConsumerWidget {
@@ -50,7 +51,23 @@ class NowPlayingScreen extends ConsumerWidget {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      const SizedBox(width: 48),
+                      IconButton(
+                        tooltip: 'Queue',
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          backgroundColor: AoneColors.deep,
+                          builder: (_) => const FractionallySizedBox(
+                            heightFactor: 0.85,
+                            child: QueueSheet(),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.queue_music_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
                     ],
                   ),
                   Expanded(
