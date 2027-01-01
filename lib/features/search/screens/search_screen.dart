@@ -4,17 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/download_button.dart';
 import '../../../core/widgets/page_glow.dart';
 import '../../../core/widgets/song_row.dart';
 import '../../../data/models/song.dart';
 import '../../../data/models/yt_track.dart';
+import '../../../data/repositories/song_repository.dart';
+import '../../../data/services/download_service.dart';
 import '../../../data/services/player_service.dart';
 import '../../../data/services/youtube_link.dart';
 import '../providers/search_provider.dart';
 import '../widgets/link_card.dart';
 import '../widgets/search_field.dart';
 
-/// Search tab: search YouTube by song name, or paste a YouTube link. Looks like the Kotlin app's Search screen.
+/// Search tab: search YouTube by song name, or paste a YouTube link.
 /// Only the page itself: the tab bar and mini player come from the app shell (#6).
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -36,21 +39,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _search(String text) => ref.read(searchProvider.notifier).search(text);
 
-  /// A pasted video link is clear enough to look up at once, without pressing search (as in the Kotlin app).
+  /// A pasted video link is clear enough to look up at once, without pressing search.
   void _onChanged(String text) {
     if (parseLink(text) is! VideoLink) return;
     FocusScope.of(context).unfocus();
     _search(text);
   }
 
-  /// Plays just this song, not the whole result list (as in the Kotlin app).
-  void _play(YtTrack track) {
+  /// Plays just this song, not the whole result list.
+  Future<void> _play(YtTrack track) async {
     final player = ref.read(playerServiceProvider);
-    // shortcut: Search shows the player's messages until the mini player (#12) or app shell does it for every screen
+    // show the player's message when a song won't play
     _playerErrors ??= player.errorStream.listen((message) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     });
-    player.play(Song.fromYtTrack(track));
+    final song = Song.fromYtTrack(track);
+    // the saved copy knows its downloaded file, so a downloaded song doesn't stream
+    player.play(await ref.read(songRepositoryProvider).getSongById(song.id) ?? song);
   }
 
   void _clear() {
@@ -109,8 +114,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     AsyncData(value: LinkResult(:final stream)) => ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
-        // shortcut: Download does nothing until downloads (#4) exist; hook it up here
-        LinkCard(stream: stream, onPlay: () => _play(stream.track), onDownload: () {}),
+        LinkCard(
+          stream: stream,
+          onPlay: () => _play(stream.track),
+          download: ref.watch(downloadStateProvider(stream.track.id)),
+          onDownload: () =>
+              startDownload(context, ref, Song.fromYtTrack(stream.track).copyWith(size: stream.sizeBytes)),
+        ),
       ],
     ),
     AsyncData(value: TrackResults(:final tracks)) when tracks.isEmpty => const _Hint('No results. Try another name.'),
@@ -135,6 +145,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             artUrl: t.thumbnail,
             duration: t.duration,
             onTap: () => _play(t),
+            trailing: DownloadButton(Song.fromYtTrack(t)),
           ),
       ],
     ),

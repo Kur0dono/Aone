@@ -9,6 +9,7 @@ import '../../../data/models/song.dart';
 import '../../../data/repositories/song_repository.dart';
 import '../providers/library_provider.dart';
 import '../providers/phone_songs_provider.dart';
+import '../widgets/downloaded_tab.dart';
 import '../widgets/library_cards.dart';
 import '../widgets/on_my_phone_tab.dart';
 
@@ -135,13 +136,7 @@ class LibraryScreen extends ConsumerWidget {
                     onPlaylistTap: onPlaylistTap,
                     onNewPlaylist: onNewPlaylist,
                   ),
-                LibraryTab.downloaded => _SongsListTab(
-                    songs: downloaded,
-                    emptyTitle: 'No downloaded songs yet',
-                    emptyMessage: 'Songs you download for offline play will show up here.',
-                    onSongTap: onSongTap,
-                    onSongMore: onSongMore,
-                  ),
+                LibraryTab.downloaded => DownloadedTab(onSongMore: onSongMore),
                 LibraryTab.phone => OnMyPhoneTab(
                     onSongTap: onSongTap,
                     onSongMore: onSongMore,
@@ -354,50 +349,6 @@ class _PlaylistsTab extends StatelessWidget {
             onAction: onNewPlaylist,
           ),
       ],
-    );
-  }
-}
-
-class _SongsListTab extends StatelessWidget {
-  const _SongsListTab({
-    required this.songs,
-    required this.emptyTitle,
-    required this.emptyMessage,
-    this.onSongTap,
-    this.onSongMore,
-  });
-
-  final List<Song> songs;
-  final String emptyTitle;
-  final String emptyMessage;
-  final ValueChanged<Song>? onSongTap;
-  final ValueChanged<Song>? onSongMore;
-
-  @override
-  Widget build(BuildContext context) {
-    if (songs.isEmpty) {
-      return _EmptyState(
-        title: emptyTitle,
-        message: emptyMessage,
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: songs.length,
-      itemBuilder: (context, index) {
-        final song = songs[index];
-        return SongRow(
-          title: song.title,
-          artist: song.artist,
-          artUrl: song.thumbnail,
-          duration: song.duration,
-          codec: song.codec,
-          bitrateKbps: song.bitrate,
-          sizeBytes: song.size,
-          onTap: () => onSongTap?.call(song),
-          onMore: onSongMore == null ? null : () => onSongMore!(song),
-        );
-      },
     );
   }
 }

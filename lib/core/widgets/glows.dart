@@ -11,7 +11,7 @@ class Glow {
   final double opacity;
 }
 
-/// Draws [glows] behind [child], like the Kotlin app's `glows()` (Home, Library, Now Playing).
+/// Draws [glows] behind [child] (Home, Library, Now Playing).
 /// Example (Home): `Glows(const [Glow(Color(0x40353535), 260, 30)], child: ...)`.
 class Glows extends StatelessWidget {
   const Glows(this.glows, {super.key, required this.child});

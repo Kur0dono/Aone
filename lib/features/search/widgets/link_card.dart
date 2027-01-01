@@ -4,13 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/models/yt_track.dart';
+import '../../../data/services/download_service.dart';
 
-/// The song from a pasted YouTube link, with Play and Download (Kotlin app: LinkCard in SearchScreen.kt).
+/// The song from a pasted YouTube link, with Play and Download.
 class LinkCard extends StatelessWidget {
-  const LinkCard({super.key, required this.stream, required this.onPlay, required this.onDownload});
+  const LinkCard({
+    super.key,
+    required this.stream,
+    required this.onPlay,
+    required this.download,
+    required this.onDownload,
+  });
 
   final YtStream stream;
   final VoidCallback onPlay;
+  final DownloadState download;
   final VoidCallback onDownload;
 
   static const _radius = BorderRadius.all(Radius.circular(24));
@@ -36,8 +44,6 @@ class LinkCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // shortcut: own copy of the song row's 48 px art and quality chip at 64 px; share them from
-              // lib/core/widgets/ if a third screen needs them
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
@@ -86,7 +92,7 @@ class LinkCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              // white with black text from the theme; icon right against the label, as in the Kotlin app
+              // white with black text from the theme; icon right against the label
               FilledButton(
                 onPressed: onPlay,
                 child: const Row(
@@ -98,7 +104,12 @@ class LinkCard extends StatelessWidget {
               FilledButton(
                 onPressed: onDownload,
                 style: FilledButton.styleFrom(backgroundColor: AoneColors.raised, foregroundColor: AoneColors.text),
-                child: const Text('Download'),
+                child: Text(switch (download) {
+                  Downloaded() => 'Downloaded',
+                  Downloading() => 'Downloading…',
+                  DownloadFailed() => 'Retry download',
+                  NotDownloaded() => 'Download',
+                }),
               ),
             ],
           ),

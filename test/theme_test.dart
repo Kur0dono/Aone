@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   final t = AppTheme.dark.textTheme;
 
-  test('text styles match the Kotlin app', () {
+  test('text styles match the design', () {
     expect(t.titleLarge!.fontFamily, 'PlusJakartaSans');
     expect(t.titleLarge!.fontSize, 22);
     expect(t.titleMedium!.fontSize, 18);
@@ -21,7 +21,7 @@ void main() {
     }
   });
 
-  test('colors match the Kotlin app', () {
+  test('colors match the design', () {
     final c = AppTheme.dark.colorScheme;
     expect(AppTheme.dark.scaffoldBackgroundColor, AoneColors.bg);
     expect(t.bodyLarge!.color, AoneColors.text);

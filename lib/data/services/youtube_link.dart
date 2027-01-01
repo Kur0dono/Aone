@@ -1,4 +1,4 @@
-/// What the text typed or pasted into Search is (Kotlin app: yt/YouTubeLink.kt).
+/// What the text typed or pasted into Search is.
 sealed class LinkKind {
   const LinkKind();
 }
