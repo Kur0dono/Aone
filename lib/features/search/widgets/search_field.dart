@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// The rounded search box, as in the Kotlin app.
+/// The rounded search box.
 class SearchField extends StatelessWidget {
   const SearchField({
     super.key,
@@ -26,7 +26,7 @@ class SearchField extends StatelessWidget {
         borderRadius: _radius,
         boxShadow: [BoxShadow(color: Color(0x59000000), offset: Offset(0, 8), blurRadius: 24)],
       ),
-      // On top of the fill, as in the Kotlin app (a normal decoration would be hidden under it).
+      // On top of the fill (a normal decoration would be hidden under it).
       foregroundDecoration: BoxDecoration(
         borderRadius: _radius,
         border: Border.all(color: const Color(0x4D444748)),

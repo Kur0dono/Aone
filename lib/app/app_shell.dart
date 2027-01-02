@@ -1,26 +1,27 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/widgets/page_glow.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/library/screens/library_screen.dart';
+import '../features/library/widgets/downloaded_tab.dart';
 import '../features/player/widgets/mini_player.dart';
 import '../features/search/screens/search_screen.dart';
 
 /// The app's frame: the three tabs, the bottom bar and the mini player.
-/// Like the Kotlin app's AoneRoot.kt:
 /// - tabs slide sideways in tab order (220 ms, no fade);
 /// - each tab keeps its state while you're on another one;
-/// - Back on Search or Library goes to Home first.
+/// - Back on Search or Library goes to Home first (or first ends a selection in the Downloaded tab).
 /// Full-screen pages (Now Playing, New playlist…) are pushed with Navigator over this, so they cover the bar.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell>
+class _AppShellState extends ConsumerState<AppShell>
     with SingleTickerProviderStateMixin {
   static const _tabs = [
     (label: 'Home', icon: Icons.home_rounded),
@@ -59,11 +60,16 @@ class _AppShellState extends State<AppShell>
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(0);
+        if (didPop) return;
+        if (_tab == 2 && ref.read(downloadSelectionProvider).isNotEmpty) {
+          ref.read(downloadSelectionProvider.notifier).clear();
+        } else {
+          _go(0);
+        }
       },
       child: Stack(
         children: [
-          const PageGlow(), // behind the bar too, like the Kotlin app
+          const PageGlow(), // behind the bar too
           Scaffold(
             backgroundColor: Colors.transparent,
             body: AnimatedBuilder(

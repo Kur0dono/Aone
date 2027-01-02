@@ -43,7 +43,7 @@ object YtDlpChannel {
     }
 
     @Synchronized
-    private fun module(context: Context): PyObject {
+    internal fun module(context: Context): PyObject {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context))
         return Python.getInstance().getModule("aone")
     }

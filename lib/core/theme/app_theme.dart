@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Aone's colors, from the Kotlin app (ui/theme/Theme.kt and Atmosphere.kt).
+/// Aone's colors.
 /// Use these instead of typing hex values in screens.
 abstract final class AoneColors {
   static const bg = Color(0xFF131313); // page background

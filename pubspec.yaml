@@ -72,7 +72,7 @@ flutter:
     - assets/images/
     - assets/icons/
 
-  # Variable fonts (same files as the Kotlin app); pick the weight with fontVariations
+  # Variable fonts; pick the weight with fontVariations
   fonts:
     - family: Inter
       fonts:

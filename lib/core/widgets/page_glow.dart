@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// The page background of every main screen (Kotlin app: Atmosphere.kt screenGlow): near-black with a
+/// The page background of every main screen: near-black with a
 /// soft, tall glow from the top centre. Radial gradient radii 275.77 × 1641.9 on a 390-wide screen.
 /// Put it first in a Stack, behind the screen's content.
 class PageGlow extends StatelessWidget {
