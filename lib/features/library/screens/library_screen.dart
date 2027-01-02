@@ -7,6 +7,8 @@ import '../../../core/widgets/song_row.dart';
 import '../../../data/models/playlist.dart';
 import '../../../data/models/song.dart';
 import '../../../data/repositories/song_repository.dart';
+import '../../playlist/screens/new_playlist_screen.dart';
+import '../../playlist/screens/playlist_screen.dart';
 import '../providers/library_provider.dart';
 import '../providers/phone_songs_provider.dart';
 import '../widgets/library_cards.dart';
@@ -35,6 +37,34 @@ class LibraryScreen extends ConsumerWidget {
   final ValueChanged<Song>? onSongMore;
   final VoidCallback? onScanDevice;
   final bool scanning;
+
+  void _openNewPlaylist(BuildContext context) {
+    if (onNewPlaylist != null) {
+      onNewPlaylist!();
+      return;
+    }
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (context, animation, secondaryAnimation) => const NewPlaylistScreen(),
+      ),
+    );
+  }
+
+  void _openPlaylist(BuildContext context, String playlistId) {
+    if (onPlaylistTap != null) {
+      onPlaylistTap!(playlistId);
+      return;
+    }
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (context, animation, secondaryAnimation) => PlaylistScreen(playlistId: playlistId),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,7 +115,7 @@ class LibraryScreen extends ConsumerWidget {
                     LibraryPillButton(
                       label: 'New Playlist',
                       icon: Icons.add_rounded,
-                      onPressed: onNewPlaylist ?? () {},
+                      onPressed: () => _openNewPlaylist(context),
                     ),
                 ],
               ),
@@ -124,7 +154,7 @@ class LibraryScreen extends ConsumerWidget {
                     playlists: playlists,
                     onLikedTap: onLikedTap,
                     onOpenTab: (t) => ref.read(libraryTabProvider.notifier).select(t),
-                    onPlaylistTap: onPlaylistTap,
+                    onPlaylistTap: (id) => _openPlaylist(context, id),
                     onSongTap: onSongTap,
                     onSongMore: onSongMore,
                   ),
@@ -132,8 +162,8 @@ class LibraryScreen extends ConsumerWidget {
                     likedCount: liked.length,
                     playlists: playlists,
                     onLikedTap: onLikedTap,
-                    onPlaylistTap: onPlaylistTap,
-                    onNewPlaylist: onNewPlaylist,
+                    onPlaylistTap: (id) => _openPlaylist(context, id),
+                    onNewPlaylist: () => _openNewPlaylist(context),
                   ),
                 LibraryTab.downloaded => _SongsListTab(
                     songs: downloaded,
